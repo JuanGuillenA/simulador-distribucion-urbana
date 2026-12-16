@@ -9,6 +9,15 @@
 | Juan Alberto Guillén | Claude Code |
 | Ariel David Solano Rivera | ChatGPT/Codex |
 
+En el informe y en los documentos, usar estos nombres donde las instrucciones dicen «[compañero]».
+
+## Cómo empezar una sesión
+
+1. En GitHub Desktop: *Fetch origin* y *Pull origin*.
+2. Abrir el asistente en la carpeta del repositorio y decirle, por ejemplo:
+   `Lee instrucciones_P04.md. Soy <nombre completo>. Haz la Fase N.`
+3. El asistente lee esta bitácora, trabaja solo en esa fase, corre `python -m pytest -v` y agrega su entrada al **Registro de fases**. Los commits los hace cada integrante desde GitHub Desktop.
+
 ## Entorno acordado
 
 - **Python 3.14.x en ambas computadoras** (misma versión menor, porque `randint` puede cambiar entre versiones). Equipo de medición: Python 3.14.11 (Homebrew) con Tcl/Tk 9.1.0 (`python-tk@3.14`).
@@ -19,8 +28,11 @@
 - Equipo de medición: Mac de Juan, macOS 26.5.1, Intel Core i5-1038NG7 @ 2.00 GHz (4 núcleos físicos, 8 lógicos), 16 GB de RAM.
 - Cada integrante crea su propio `.venv` (no se sube):
   - macOS: `python3.14 -m venv .venv && source .venv/bin/activate`
-  - Windows: `py -3.14 -m venv .venv` y luego `.venv\Scripts\activate`
+  - Windows (PowerShell): `py -3.14 -m venv .venv` y luego `.venv\Scripts\Activate.ps1`. Si PowerShell bloquea el script, ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. En cmd: `.venv\Scripts\activate.bat`.
   - Después: `python -m pip install -r requirements.txt` y `python -m pytest -v`
+- Comprobar Tk: `python -c "import tkinter; print(tkinter.TkVersion)"`.
+- Con una copia recién bajada (tras la Fase 1) deben pasar **192 pruebas** y no debe saltarse ninguna. Si alguna se salta por falta de Tk, instalar Tk antes de seguir.
+- Para ver qué falta de una fase: `grep -rn 'NotImplementedError("Fase 2")' distribucion tests` (macOS) o `Select-String -Path distribucion\*.py,distribucion\gui\*.py,tests\*.py -Pattern 'Fase 2"'` (PowerShell).
 
 ## Estado de las fases
 
