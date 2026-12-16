@@ -7,7 +7,7 @@
 | Integrante | Asistente |
 |---|---|
 | Juan Alberto Guillén | Claude Code |
-| [compañero] | ChatGPT/Codex |
+| Ariel David Solano Rivera | ChatGPT/Codex |
 
 ## Entorno acordado
 
