@@ -22,7 +22,7 @@ No importa tkinter ni matplotlib, porque lo reimportan los procesos trabajadores
 
 from __future__ import annotations
 
-import random  # noqa: F401  (lo usa simular() en la Fase 1)
+import random
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
 
@@ -100,7 +100,7 @@ class ResultadoJornada:
     @property
     def completamente_puntual(self) -> bool:
         """``True`` si no hubo entregas tardías en el día."""
-        raise NotImplementedError("Fase 1")
+        return self.entregas_tardias == 0
 
 
 class SimuladorJornada:
@@ -120,7 +120,28 @@ class SimuladorJornada:
         estructuras simples (p. ej. tuplas ``(cliente_id, viaje_min, viaje_max)``
         por ruta) para que ``simular`` sea rápido.
         """
-        raise NotImplementedError("Fase 1")
+        self.caso = caso
+        self.parametros = parametros
+        self._semilla = parametros.semilla
+        self._probabilidad = parametros.probabilidad
+        self._demora = parametros.demora
+        self._salida = caso.minuto_salida
+        self._limite = caso.minuto_limite
+        self._descarga_min = caso.descarga_min_minutos
+        self._descarga_max = caso.descarga_max_minutos
+        self._costo_fijo = caso.costo_vehiculo_usd * caso.numero_vehiculos
+        self._penalizacion = caso.penalizacion_entrega_tardia_usd
+        # (vehiculo_id, ((cliente_id, viaje_min, viaje_max), ...)) en el orden del JSON.
+        self._rutas: tuple[tuple[str, tuple[tuple[str, int, int], ...]], ...] = tuple(
+            (
+                ruta.vehiculo_id,
+                tuple(
+                    (parada.cliente_id, parada.viaje_min_minutos, parada.viaje_max_minutos)
+                    for parada in ruta.paradas
+                ),
+            )
+            for ruta in caso.rutas
+        )
 
     @classmethod
     def desde_dict(
@@ -129,8 +150,12 @@ class SimuladorJornada:
         """Construye el simulador desde los diccionarios que reciben los procesos.
 
         Recibe ``CasoDistribucion.a_dict()`` y ``ParametrosEjecucion.a_dict()``.
+        Vuelve a validar ambos (cuesta poco y se hace una vez por proceso).
         """
-        raise NotImplementedError("Fase 1")
+        return cls(
+            CasoDistribucion.desde_dict(caso_dict),
+            ParametrosEjecucion.desde_dict(params_dict),
+        )
 
     def simular(
         self,
@@ -148,4 +173,61 @@ class SimuladorJornada:
             detallado: si es ``True``, el resultado incluye ``detalle`` con la
                 hora de cada entrega.
         """
-        raise NotImplementedError("Fase 1")
+        if rng is None:
+            rng = random.Random(self._semilla + id_dia)
+        randint = rng.randint
+        aleatorio = rng.random
+        probabilidad = self._probabilidad
+        demora = self._demora
+        limite = self._limite
+        descarga_min = self._descarga_min
+        descarga_max = self._descarga_max
+        detalle: list[DetalleEntrega] | None = [] if detallado else None
+
+        puntuales_dia = tardias_dia = retraso_dia = incidentes = 0
+        por_vehiculo: list[ResultadoVehiculo] = []
+        for vehiculo_id, paradas in self._rutas:
+            reloj = self._salida  # cada vehículo (y cada día) arranca a la hora de salida
+            puntuales = tardias = retraso_vehiculo = 0
+            for cliente_id, viaje_min, viaje_max in paradas:
+                # Los tres sorteos, siempre y en este orden.
+                viaje = randint(viaje_min, viaje_max)
+                u = aleatorio()
+                descarga = randint(descarga_min, descarga_max)
+
+                incidente = u < probabilidad
+                reloj += viaje + descarga
+                if incidente:
+                    reloj += demora
+                    incidentes += 1
+                if reloj <= limite:
+                    puntuales += 1
+                    retraso = 0
+                else:
+                    tardias += 1
+                    retraso = reloj - limite
+                    retraso_vehiculo += retraso
+                if detalle is not None:
+                    detalle.append(
+                        DetalleEntrega(
+                            vehiculo_id, cliente_id, viaje, u, incidente, descarga,
+                            reloj, retraso == 0, retraso,
+                        )
+                    )
+            por_vehiculo.append(
+                ResultadoVehiculo(vehiculo_id, puntuales, tardias, retraso_vehiculo)
+            )
+            puntuales_dia += puntuales
+            tardias_dia += tardias
+            retraso_dia += retraso_vehiculo
+
+        return ResultadoJornada(
+            id_dia,
+            puntuales_dia,
+            tardias_dia,
+            retraso_dia,
+            self._costo_fijo + self._penalizacion * tardias_dia,
+            incidentes,
+            tuple(por_vehiculo),
+            None if detalle is None else tuple(detalle),
+        )

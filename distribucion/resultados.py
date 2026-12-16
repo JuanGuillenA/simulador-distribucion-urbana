@@ -11,11 +11,21 @@ Sin dependencias de GUI: lo usan los procesos trabajadores.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Iterable, Mapping
+from fractions import Fraction
+from typing import TYPE_CHECKING, Any, Final, Iterable, Mapping
 
 if TYPE_CHECKING:
     from distribucion.configuracion import CasoDistribucion
     from distribucion.modelo import ResultadoJornada
+
+#: Contadores globales de ``AcumuladorResultados`` (todos enteros).
+CAMPOS_ACUMULADOR: Final[tuple[str, ...]] = (
+    "dias", "entregas_puntuales", "entregas_tardias", "jornadas_puntuales",
+    "suma_retraso_min", "suma_costo_usd", "incidentes", "suma_ids",
+)
+
+#: Contadores de ``AcumuladorVehiculo`` (todos enteros).
+CAMPOS_VEHICULO: Final[tuple[str, ...]] = ("puntuales", "tardias", "suma_retraso_min")
 
 
 @dataclass(slots=True)
@@ -64,33 +74,97 @@ class AcumuladorResultados:
         Hace falta crear las entradas por vehículo desde el inicio para que los
         indicadores por ruta existan aunque haya 0 días.
         """
-        raise NotImplementedError("Fase 1")
+        return cls(por_vehiculo={vid: AcumuladorVehiculo() for vid in ids_vehiculos})
 
     @property
     def entregas(self) -> int:
         """Total de entregas: ``entregas_puntuales + entregas_tardias``."""
-        raise NotImplementedError("Fase 1")
+        return self.entregas_puntuales + self.entregas_tardias
 
     def agregar(self, jornada: ResultadoJornada) -> None:
-        """Suma una jornada a los contadores, incluido ``suma_ids += jornada.id_dia``."""
-        raise NotImplementedError("Fase 1")
+        """Suma una jornada a los contadores, incluido ``suma_ids += jornada.id_dia``.
+
+        Si un vehículo de la jornada no tiene entrada, se crea.
+        """
+        self.dias += 1
+        self.entregas_puntuales += jornada.entregas_puntuales
+        self.entregas_tardias += jornada.entregas_tardias
+        if jornada.entregas_tardias == 0:
+            self.jornadas_puntuales += 1
+        self.suma_retraso_min += jornada.suma_retraso_min
+        self.suma_costo_usd += jornada.costo_usd
+        self.incidentes += jornada.incidentes
+        self.suma_ids += jornada.id_dia
+        por_vehiculo = self.por_vehiculo
+        for resultado in jornada.por_vehiculo:
+            acumulado = por_vehiculo.get(resultado.vehiculo_id)
+            if acumulado is None:
+                acumulado = por_vehiculo[resultado.vehiculo_id] = AcumuladorVehiculo()
+            acumulado.puntuales += resultado.puntuales
+            acumulado.tardias += resultado.tardias
+            acumulado.suma_retraso_min += resultado.suma_retraso_min
 
     def combinar(self, otro: AcumuladorResultados) -> None:
         """Suma en este acumulador (en el lugar) los contadores de ``otro``.
 
+        Si uno de los dos todavía no tiene vehículos (p. ej. ``AcumuladorResultados()``
+        sin jornadas), se toman los del otro.
+
         Raises:
-            ValueError: si los vehículos de ambos acumuladores no coinciden.
+            ValueError: si ambos tienen vehículos y no son los mismos.
         """
-        raise NotImplementedError("Fase 1")
+        if (
+            self.por_vehiculo
+            and otro.por_vehiculo
+            and self.por_vehiculo.keys() != otro.por_vehiculo.keys()
+        ):
+            raise ValueError(
+                "no se pueden combinar acumuladores con vehículos distintos: "
+                f"{list(self.por_vehiculo)} y {list(otro.por_vehiculo)}"
+            )
+        for campo in CAMPOS_ACUMULADOR:
+            setattr(self, campo, getattr(self, campo) + getattr(otro, campo))
+        for vehiculo_id, acumulado_otro in otro.por_vehiculo.items():
+            destino = self.por_vehiculo.setdefault(vehiculo_id, AcumuladorVehiculo())
+            destino.puntuales += acumulado_otro.puntuales
+            destino.tardias += acumulado_otro.tardias
+            destino.suma_retraso_min += acumulado_otro.suma_retraso_min
 
     def a_dict(self) -> dict[str, Any]:
         """Diccionario de tipos simples para enviarlo por la cola de resultados."""
-        raise NotImplementedError("Fase 1")
+        datos: dict[str, Any] = {campo: getattr(self, campo) for campo in CAMPOS_ACUMULADOR}
+        datos["por_vehiculo"] = {
+            vehiculo_id: {campo: getattr(acumulado, campo) for campo in CAMPOS_VEHICULO}
+            for vehiculo_id, acumulado in self.por_vehiculo.items()
+        }
+        return datos
 
     @classmethod
     def desde_dict(cls, datos: Mapping[str, Any]) -> AcumuladorResultados:
-        """Inverso de ``a_dict``."""
-        raise NotImplementedError("Fase 1")
+        """Inverso de ``a_dict``.
+
+        Raises:
+            ValueError: si falta un contador o no es entero.
+        """
+
+        def entero(origen: Mapping[str, Any], campo: str) -> int:
+            valor = origen.get(campo)
+            if not isinstance(valor, int) or isinstance(valor, bool):
+                raise ValueError(f"acumulador inválido: {campo!r} = {valor!r}")
+            return valor
+
+        por_vehiculo_datos = datos.get("por_vehiculo")
+        if not isinstance(por_vehiculo_datos, Mapping):
+            raise ValueError("acumulador inválido: falta 'por_vehiculo'")
+        return cls(
+            **{campo: entero(datos, campo) for campo in CAMPOS_ACUMULADOR},
+            por_vehiculo={
+                vehiculo_id: AcumuladorVehiculo(
+                    **{campo: entero(valores, campo) for campo in CAMPOS_VEHICULO}
+                )
+                for vehiculo_id, valores in por_vehiculo_datos.items()
+            },
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,5 +213,50 @@ class Indicadores:
         La meta se cumple si ``pct_jornadas_puntuales >= meta × 100``, y solo se
         evalúa con ``completada=True``. Nunca se concluye con una ejecución
         cancelada o fallida.
+
+        La comparación con la meta se hace con fracciones exactas
+        (``jornadas_puntuales / días >= meta``), para que un caso justo en el
+        límite (p. ej. 95 de 100 con meta 0,95) no dependa del redondeo de
+        ``float``.
         """
-        raise NotImplementedError("Fase 1")
+        dias = acumulador.dias
+        hay_datos = dias > 0
+        entregas_posibles = caso.entregas_por_dia * dias
+
+        por_vehiculo: list[IndicadoresVehiculo] = []
+        for ruta in caso.rutas:
+            acumulado = acumulador.por_vehiculo.get(ruta.vehiculo_id, AcumuladorVehiculo())
+            entregas_vehiculo = len(ruta.paradas) * dias
+            por_vehiculo.append(
+                IndicadoresVehiculo(
+                    vehiculo_id=ruta.vehiculo_id,
+                    pct_puntual=(
+                        100 * acumulado.puntuales / entregas_vehiculo if hay_datos else None
+                    ),
+                    tardias=acumulado.tardias,
+                    retraso_promedio_min=(
+                        acumulado.suma_retraso_min / entregas_vehiculo if hay_datos else None
+                    ),
+                )
+            )
+
+        cumple_meta: bool | None = None
+        if completada and hay_datos:
+            cumple_meta = Fraction(acumulador.jornadas_puntuales, dias) >= caso.meta_exacta
+
+        return cls(
+            dias_completados=dias,
+            pct_entregas_puntuales=(
+                100 * acumulador.entregas_puntuales / entregas_posibles if hay_datos else None
+            ),
+            pct_jornadas_puntuales=(
+                100 * acumulador.jornadas_puntuales / dias if hay_datos else None
+            ),
+            retraso_promedio_min=(
+                acumulador.suma_retraso_min / entregas_posibles if hay_datos else None
+            ),
+            costo_promedio_usd=acumulador.suma_costo_usd / dias if hay_datos else None,
+            por_vehiculo=tuple(por_vehiculo),
+            meta_pct=caso.meta_jornadas_puntuales * 100,
+            cumple_meta=cumple_meta,
+        )

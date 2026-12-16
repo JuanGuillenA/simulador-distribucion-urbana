@@ -27,7 +27,7 @@
 | Fase | Contenido | Estado | Integrante | Fecha |
 |---|---|---|---|---|
 | 0 | Estructura, venv, requirements, .gitignore, esqueleto y bitácora | ✅ Hecha | Juan Alberto Guillén | 2026-12-16 |
-| 1 | Configuración, modelo, acumulador, indicadores y lotes + pruebas 1, 2, 5, 8 y 9 | Pendiente | | |
+| 1 | Configuración, modelo, acumulador, indicadores y lotes + pruebas 1, 2, 5, 8 y 9 | ✅ Hecha | Juan Alberto Guillén | 2026-12-16 |
 | 2 | `EjecucionSecuencial` (y la base `Ejecucion`) + prueba con los valores de referencia | Pendiente | | |
 | 3 | `trabajador_main`, `EjecucionMultiproceso` y `MonitorProcesos` + pruebas 3, 4, 6 y 7 | Pendiente | | |
 | 4 | GUI completa, CSV de experimentos y entorno | Pendiente | | |
@@ -45,10 +45,10 @@
 
 | Archivo | Clases y funciones | Fase |
 |---|---|---|
-| `distribucion/configuracion.py` | `hora_a_minutos`, `minutos_a_hora`, `CasoDistribucion` (carga, validación, `a_dict`, propiedades), `ParametrosEjecucion` (validación, `desde_textos`, `a_dict`/`desde_dict`, `clave_comparacion`) | 1 |
-| `distribucion/modelo.py` | `SimuladorJornada`, `ResultadoJornada.completamente_puntual` | 1 |
-| `distribucion/resultados.py` | `AcumuladorResultados`, `Indicadores.desde_acumulador` | 1 |
-| `distribucion/lotes.py` | `Lote.dias`, `Lote.a_mensaje`, `generar_lotes` | 1 |
+| `distribucion/configuracion.py` | `hora_a_minutos`, `minutos_a_hora`, `CasoDistribucion` (carga, validación, `a_dict`, propiedades), `ParametrosEjecucion` (validación, `desde_textos`, `a_dict`/`desde_dict`, `clave_comparacion`) | 1 ✅ |
+| `distribucion/modelo.py` | `SimuladorJornada`, `ResultadoJornada.completamente_puntual` | 1 ✅ |
+| `distribucion/resultados.py` | `AcumuladorResultados`, `Indicadores.desde_acumulador` | 1 ✅ |
+| `distribucion/lotes.py` | `Lote.dias`, `Lote.a_mensaje`, `generar_lotes` | 1 ✅ |
 | `distribucion/ejecucion.py` | Base `Ejecucion` (estado común y propiedades), `generar_id_ejecucion` | 2 |
 | `distribucion/secuencial.py` | `EjecucionSecuencial` | 2 |
 | `tests/utilidades.py` | `ejecutar_sin_gui` | 2 |
@@ -101,3 +101,36 @@
   - [ ] Compañero: instalar Python 3.14.x con Tk, crear su `.venv` e instalar `requirements.txt`.
   - [ ] Fase 3: decidir la semántica exacta de `fallo["trabajador"]` y `fallo["lote"]` con reparto dinámico (ver el docstring de `trabajador_main`).
   - [ ] Decidir si `instrucciones_P04.md` y `Practica_Unidad_4.pdf` se suben al repositorio. No están en `.gitignore`.
+
+### Fase 1 · Modelo de simulación y validación del JSON
+
+- **Integrante:** Juan Alberto Guillén (Claude Code). **Fecha:** 2026-12-16.
+- **Archivos completados** (ya no queda ningún `NotImplementedError("Fase 1")`): `distribucion/configuracion.py`, `distribucion/modelo.py`, `distribucion/resultados.py` y `distribucion/lotes.py`.
+- **Pruebas nuevas:**
+
+  | Archivo | Prueba de las instrucciones |
+  |---|---|
+  | `tests/test_jornada_manual.py` | 1 |
+  | `tests/test_referencia.py` | 2 |
+  | `tests/test_probabilidades.py` | 5 |
+  | `tests/test_validacion.py` | 8 |
+  | `tests/test_indicadores.py` | 9, más pruebas del acumulador |
+  | `tests/test_lotes.py` | parte pura de la 4 |
+
+  También se agregó `tests/conftest.py` (*fixtures* `caso`, `parametros` y `datos_caso`) y, en `tests/utilidades.py`, `RngGuion`, `RngRegistrador` y `simular_dias`.
+- **Decisiones:**
+  1. **Prueba manual con un generador controlado.** `RngGuion` devuelve los valores fijos de la tabla, comprueba que cada `randint` reciba el rango del JSON y registra el orden de los sorteos. Así queda documentado cómo se controlaron los valores (guía, validación 1). `docs/validacion.md` (Fase 5) puede citar el docstring de `test_jornada_manual.py`.
+  2. **Cadena de orígenes.** Desde la segunda parada, `origen_id` debe ser el `cliente_id` de la parada anterior. Si el orden del arreglo y los tramos del JSON se contradicen, el error indica el campo. Las instrucciones no lo pedían; si el compañero prefiere quitarlo, basta con borrar ese bloque en `_validar_rutas` y su prueba.
+  3. **`descripcion` es opcional** en el JSON (vale `""` si falta); el resto de las claves son obligatorias.
+  4. **El JSON se lee como `utf-8-sig`**, para aceptar la marca BOM que agrega el Bloc de notas de Windows.
+  5. **La meta se compara con fracciones exactas** (`CasoDistribucion.meta_exacta`, propiedad nueva). En `float`, `0.07 * 100` da 7.000000000000001 y una ejecución justo en el límite daría «no cumple». La regla sigue siendo `% jornadas puntuales >= meta × 100`.
+  6. **`ParametrosEjecucion` se valida también al construirse** (`__post_init__`), no solo desde los textos de la GUI. `trabajadores = 0` solo es válido como «no aplica»; `desde_textos` exige ≥ 1 cuando se da el campo.
+  7. **`AcumuladorResultados.combinar`** acepta un acumulador sin vehículos (p. ej. `AcumuladorResultados()`) y toma los del otro. Si ambos tienen vehículos distintos, lanza `ValueError`.
+  8. **`IndicadoresVehiculo.retraso_promedio_min`** se calcula también por ruta (dato extra para el informe).
+  9. **Rendimiento:** el modelo tarda unos 20 µs por día en el equipo de medición (≈ 2 ms por lote de 100 días), en línea con lo que suponen las instrucciones.
+- **Pruebas:** `python -m pytest -v` → **192 pasan** (Python 3.14.11).
+  - Los valores de referencia de N = 23 y N = 10 000 coinciden exactamente.
+  - Chequeo de mutaciones hecho a mano en una copia del proyecto: se introdujeron 13 errores típicos y cada uno hizo fallar al menos una prueba. Entre ellos: `u <= p`, límite no inclusivo, sorteos en otro orden, sorteo omitido con p = 0 o 1, reloj sin reiniciar, meta estricta o en `float`, 12 entregas o 2 vehículos fijos, lote con `fin` inclusivo, coma decimal no aceptada y `bool` aceptado como entero.
+- **Pendientes:**
+  - [ ] Fase 2: la base `Ejecucion`, `EjecucionSecuencial`, `generar_id_ejecucion` y `ejecutar_sin_gui` (en `tests/utilidades.py`), más la prueba de referencia con `EjecucionSecuencial`.
+  - [ ] Fase 3: agregar a `tests/test_lotes.py` la ejecución multiproceso 23/10 con 2 trabajadores.

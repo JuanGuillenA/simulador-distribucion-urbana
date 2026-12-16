@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple
 
+from distribucion.mensajes import TIPO_LOTE
+
 
 class Lote(NamedTuple):
     """Lote con los días ``[inicio, fin)`` (``fin`` exclusivo), identificado por ``id_lote``.
@@ -22,14 +24,14 @@ class Lote(NamedTuple):
     @property
     def dias(self) -> int:
         """Cantidad de días del lote: ``fin - inicio``."""
-        raise NotImplementedError("Fase 1")
+        return self.fin - self.inicio
 
     def a_mensaje(self) -> dict[str, Any]:
         """Mensaje para ``cola_tareas``: ``{"tipo": "lote", "id_lote", "inicio", "fin"}``.
 
         El tipo es ``mensajes.TIPO_LOTE``.
         """
-        raise NotImplementedError("Fase 1")
+        return {"tipo": TIPO_LOTE, "id_lote": self.id_lote, "inicio": self.inicio, "fin": self.fin}
 
 
 def generar_lotes(n: int, tamano: int) -> list[Lote]:
@@ -41,4 +43,10 @@ def generar_lotes(n: int, tamano: int) -> list[Lote]:
     Raises:
         ValueError: si ``n < 1`` o ``tamano < 1``.
     """
-    raise NotImplementedError("Fase 1")
+    for nombre, valor in (("n", n), ("tamano", tamano)):
+        if not isinstance(valor, int) or isinstance(valor, bool) or valor < 1:
+            raise ValueError(f"{nombre} debe ser un entero ≥ 1; se recibió {valor!r}")
+    return [
+        Lote(id_lote, inicio, min(inicio + tamano, n))
+        for id_lote, inicio in enumerate(range(0, n, tamano))
+    ]
