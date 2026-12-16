@@ -1,0 +1,25 @@
+# Entornos virtuales (cada integrante crea el suyo; no se suben)
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores (configuración personal)
+.vscode/
+.idea/
+
+# Importante: NO ignorar resultados/. Los CSV, gráficas, Gantt y capturas se suben.
