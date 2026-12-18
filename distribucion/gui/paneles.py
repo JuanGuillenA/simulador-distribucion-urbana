@@ -171,7 +171,12 @@ class PanelParametros(ttk.Frame):
 
 
 class PanelControles(ttk.Frame):
-    """Acciones principales del simulador."""
+    """Acciones principales del simulador.
+
+    «Cancelar» está siempre a la vista y solo se habilita durante una ejecución.
+    Mostrarlo y ocultarlo recolocaba toda la pantalla en cada clic: la ventana
+    dejaba de responder y ese tiempo entraba en la medición.
+    """
 
     def __init__(
         self, maestro: ttk.Widget, al_ejecutar_secuencial: Callable[[], None],
@@ -203,10 +208,6 @@ class PanelControles(ttk.Frame):
         self._secuencial.establecer_estado(inicio)
         self._paralelo.establecer_estado(inicio)
         self._cancelar.establecer_estado(self._en_curso)
-        if self._en_curso:
-            self._cancelar.grid()
-        else:
-            self._cancelar.grid_remove()
 
     def establecer_en_curso(self, en_curso: bool) -> None:
         self._en_curso = en_curso
@@ -236,12 +237,15 @@ class PanelControles(ttk.Frame):
             row=1 if columnas == 2 else 2,
             columnspan=2 if columnas == 2 else 1,
         )
-        if not self._en_curso:
-            self._cancelar.grid_remove()
 
 
 class PanelProgreso(ttk.Frame):
-    """Estado, avance y tiempo de la ejecución."""
+    """Estado, avance y tiempo de la ejecución.
+
+    Los textos que cambian durante la ejecución tienen ancho fijo: si la
+    etiqueta cambia de tamaño, Tk recoloca y repinta toda la pantalla, y ese
+    tiempo entraría en la medición.
+    """
 
     def __init__(self, maestro: ttk.Widget) -> None:
         super().__init__(maestro, style="Card.TFrame", padding=(5, 6))
@@ -253,7 +257,7 @@ class PanelProgreso(ttk.Frame):
         encabezado = ttk.Frame(self, style="Card.TFrame")
         encabezado.grid(row=0, column=0, sticky="ew")
         titulo = ttk.Label(
-            encabezado, textvariable=self._titulo, style="ProgressTitle.TLabel"
+            encabezado, textvariable=self._titulo, style="ProgressTitle.TLabel", width=28,
         )
         titulo.pack(side="left")
         activar_ayuda(
@@ -263,14 +267,19 @@ class PanelProgreso(ttk.Frame):
         )
         tk.Label(
             encabezado, textvariable=self._porcentaje, bg=BLANCO, fg=AZUL,
-            font=(FUENTE_SISTEMA, 9, "bold"),
+            font=(FUENTE_SISTEMA, 9, "bold"), width=6, anchor="e",
         ).pack(side="right")
         self._barra = BarraRedondeada(self)
         self._barra.grid(row=1, column=0, sticky="ew", pady=(7, 5))
         pie = ttk.Frame(self, style="Card.TFrame")
         pie.grid(row=2, column=0, sticky="ew")
-        ttk.Label(pie, textvariable=self._tiempo, style="Time.TLabel").pack(side="right")
-        ttk.Label(pie, textvariable=self._detalle, style="Hint.TLabel").pack(side="left")
+        ttk.Label(
+            pie, textvariable=self._tiempo, style="Time.TLabel", width=12, anchor="e",
+        ).pack(side="right")
+        # width=1 no pide espacio propio; fill y expand le dan todo el que sobra.
+        ttk.Label(pie, textvariable=self._detalle, style="Hint.TLabel", width=1).pack(
+            side="left", fill="x", expand=True
+        )
 
     def actualizar(
         self, dias_completados: int, dias_totales: int, estado: str, modo: str,
@@ -283,8 +292,7 @@ class PanelProgreso(ttk.Frame):
             "fallida": "fallida", "cerrando": "cerrándose",
         }.get(estado, estado)
         titulo = f"Simulación {nombre_estado}"
-        completos = f"{dias_completados:,}".replace(",", ".")
-        totales = f"{dias_totales:,}".replace(",", ".")
+        completos, totales = _numero(dias_completados, 0), _numero(dias_totales, 0)
         detalle_modo = modo.capitalize()
         if trabajadores != "no aplica":
             detalle_modo += f" · {trabajadores} trabajadores"
@@ -374,9 +382,12 @@ class PanelResultados(ttk.Frame):
             cuerpo_rutas, textvariable=self._meta, style="Verdict.TLabel",
         ).grid(row=2, column=0, sticky="ew", pady=(9, 0))
         self._metadatos = tk.StringVar(self, value="")
-        ttk.Label(
-            cuerpo_rutas, textvariable=self._metadatos, style="Hint.TLabel",
-            wraplength=px(self, 435),
+        # Tamaño fijo (tk.Label admite alto en líneas): este texto cambia justo al
+        # empezar otra ejecución, y recolocar la pantalla retrasaba el cálculo.
+        tk.Label(
+            cuerpo_rutas, textvariable=self._metadatos, bg=BLANCO, fg=SECUNDARIO,
+            font=(FUENTE_SISTEMA, 9), wraplength=px(self, 435), width=1, height=3,
+            anchor="nw", justify="left",
         ).grid(row=3, column=0, sticky="ew", pady=(5, 0))
         self._mostrar_rutas([])
 
@@ -457,7 +468,7 @@ class PanelResultados(ttk.Frame):
         p = resumen.parametros
         trabajadores = str(resumen.trabajadores) if resumen.trabajadores else "no aplica"
         self._metadatos.set(
-            f"{resumen.dias_completados:,} de {p.dias:,} jornadas · "
+            f"{_numero(resumen.dias_completados, 0)} de {_numero(p.dias, 0)} jornadas · "
             f"{resumen.modo.value.capitalize()} · {trabajadores} trabajadores · "
             f"lote {p.tamano_lote} · semilla {p.semilla} · "
             f"{_numero(resumen.segundos, 3, ' s')} · {caso.numero_vehiculos} vehículos"

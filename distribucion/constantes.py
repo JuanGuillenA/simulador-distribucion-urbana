@@ -35,6 +35,10 @@ DIAS_ENTRE_LECTURAS_RELOJ: Final[int] = 50
 #: Frecuencia máxima de actualización de widgets (progreso, tiempo, monitor).
 INTERVALO_REFRESCO_UI_MS: Final[int] = 100
 
+#: Espera entre los pasos largos que se hacen fuera de la medición (guardar los
+#: resultados e importar matplotlib), para que la ventana responda entre ellos.
+PAUSA_ENTRE_PASOS_MS: Final[int] = 10
+
 # --------------------------------------------------------------------------
 # Despacho y cierre multiproceso
 # --------------------------------------------------------------------------

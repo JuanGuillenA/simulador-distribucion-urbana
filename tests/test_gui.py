@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import sys
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -143,9 +144,13 @@ def test_resumen_reserva_espacio_para_las_tarjetas_al_arrancar() -> None:
         alto_controles += app.panel_controles.winfo_reqheight()
         assert alto_inicial > alto_controles
 
+        # Empezar no debe mover nada: recolocar la pantalla congelaba la ventana.
+        assert app.panel_controles._cancelar.winfo_manager() == "grid"
+        assert app.panel_controles._cancelar.instate(["disabled"])
         app.panel_controles.establecer_en_curso(True)
         app.update_idletasks()
-        assert configuracion.winfo_reqheight() > alto_inicial
+        assert app.panel_controles._cancelar.instate(["!disabled"])
+        assert configuracion.winfo_reqheight() == alto_inicial
     finally:
         app._al_cerrar_ventana()
 
@@ -195,5 +200,139 @@ def test_cada_pantalla_se_muestra_al_volver_a_ejecucion() -> None:
             assert app.vista_resumen.contenido.winfo_width() <= app.vista_resumen._lienzo.winfo_width()
             assert app.panel_controles._secuencial.winfo_ismapped()
             assert app.panel_controles._paralelo.winfo_ismapped()
+    finally:
+        app._al_cerrar_ventana()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="⌘Q solo existe en macOS")
+def test_salir_con_cmd_q_usa_el_cierre_ordenado(monkeypatch: pytest.MonkeyPatch) -> None:
+    """«Salir» del menú de macOS no pasa por WM_DELETE_WINDOW; debe cerrar igual."""
+    llamadas: list[bool] = []
+    original = AplicacionDistribucion._al_cerrar_ventana
+    monkeypatch.setattr(
+        AplicacionDistribucion, "_al_cerrar_ventana", lambda _app: llamadas.append(True)
+    )
+    app = AplicacionDistribucion()
+    app.withdraw()
+    try:
+        app.tk.call("::tk::mac::Quit")
+        assert llamadas == [True]
+    finally:
+        original(app)
+
+
+def _redirigir_resultados(monkeypatch: pytest.MonkeyPatch, carpeta: Path) -> None:
+    import distribucion.gui.app as modulo
+
+    monkeypatch.setattr(modulo, "RUTA_EXPERIMENTOS_CSV", carpeta / "experimentos.csv")
+    monkeypatch.setattr(modulo, "RUTA_ENTORNO_JSON", carpeta / "entorno.json")
+    monkeypatch.setattr(modulo, "DIR_GANTT", carpeta / "gantt")
+    monkeypatch.setattr(modulo, "DIR_LOTES", carpeta / "lotes")
+
+
+def test_el_guardado_devuelve_el_control_a_la_ventana(
+    caso: CasoDistribucion, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Entre los pasos del guardado Tk atiende eventos, y no se puede ejecutar otra vez."""
+    _redirigir_resultados(monkeypatch, tmp_path)
+    app = AplicacionDistribucion()
+    app.withdraw()
+    try:
+        app.panel_parametros.establecer_valores(
+            replace(caso.parametros_por_defecto(), dias=23, tamano_lote=10)
+        )
+        app.panel_controles._paralelo.invoke()
+        limite = time.perf_counter() + 20
+        pasos = 0
+        while not app._resumen_guardado:
+            assert time.perf_counter() < limite
+            app.dooneevent()
+            if app._guardado is not None:
+                pasos += 1
+                assert app.panel_controles._paralelo.instate(["disabled"])
+                assert app.panel_controles._cancelar.instate(["disabled"])
+                ejecucion = app._ejecucion
+                app.iniciar_ejecucion(ejecucion.modo)  # type: ignore[union-attr]
+                assert app._ejecucion is ejecucion
+        assert pasos >= 3
+        assert app.panel_controles._paralelo.instate(["!disabled"])
+    finally:
+        app._al_cerrar_ventana()
+
+
+def test_cerrar_durante_el_guardado_no_pierde_resultados(
+    caso: CasoDistribucion, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _redirigir_resultados(monkeypatch, tmp_path)
+    app = AplicacionDistribucion()
+    app.withdraw()
+    app.panel_parametros.establecer_valores(
+        replace(caso.parametros_por_defecto(), dias=23, tamano_lote=10)
+    )
+    app.panel_controles._paralelo.invoke()
+    limite = time.perf_counter() + 20
+    while app._guardado is None:
+        assert time.perf_counter() < limite
+        app.dooneevent()
+    assert not (tmp_path / "experimentos.csv").exists()
+    app._al_cerrar_ventana()
+    assert len((tmp_path / "experimentos.csv").read_text(encoding="utf-8").splitlines()) == 2
+    assert len(list((tmp_path / "gantt").glob("*.png"))) == 1
+    assert len(list((tmp_path / "lotes").glob("*.csv"))) == 1
+
+
+@pytest.mark.skipif(tk.TkVersion < 9, reason="unidades y evento táctil de Tk 9")
+def test_rueda_y_panel_tactil_desplazan_poco_a_poco() -> None:
+    app = AplicacionDistribucion()
+    app.geometry("715x520+20000+20000")
+    try:
+        app.update()
+        vista = app.vista_resumen
+        lienzo = vista._lienzo
+        punto = {"x_root": 0, "y_root": 0}
+        vista.winfo_containing = lambda *_args: lienzo  # type: ignore[method-assign]
+
+        def posicion() -> float:
+            vista._aplicar_desplazamiento()
+            return lienzo.canvasy(0)
+
+        vista._al_girar_rueda(SimpleNamespace(**punto, delta=-120))
+        assert posicion() == px(app, 40)
+        vista._al_girar_rueda(SimpleNamespace(**punto, delta=120))
+        assert posicion() == 0
+        vista._al_deslizar(SimpleNamespace(**punto, delta=0xFFFF & -30))
+        assert posicion() == 30
+        vista._al_deslizar(SimpleNamespace(**punto, delta=12))
+        assert posicion() == 18
+    finally:
+        app._al_cerrar_ventana()
+
+
+def test_los_textos_que_cambian_al_ejecutar_no_recolocan_la_pantalla() -> None:
+    """Si una etiqueta cambia de tamaño, Tk repinta todo y ese tiempo se mide."""
+    app = AplicacionDistribucion()
+    app.withdraw()
+    try:
+        tamanos = set()
+        for dias, texto in ((10, "10 de 10 jornadas"), (2_000_000, (
+            "2 000 000 de 2 000 000 jornadas · Multiproceso · 12 trabajadores · "
+            "lote 1000 · semilla 20262026 · 123,456 s · 2 vehículos"
+        ))):
+            app.panel_resultados._metadatos.set(texto)
+            for anterior in (False, True):
+                if anterior:
+                    app.panel_resultados.marcar_anterior()
+                app.panel_progreso.actualizar(
+                    dias, dias, "en_curso" if anterior else "cancelada", "multiproceso", "12",
+                    dias / 1000,
+                )
+                app.barra_lateral.mostrar_estado("Simulación en curso" if anterior else "Fallida")
+                app.update_idletasks()
+                contenido = app.vista_resumen.contenido
+                tamanos.add((
+                    contenido.winfo_reqwidth(), contenido.winfo_reqheight(),
+                    app.barra_lateral.winfo_reqwidth(),
+                ))
+        assert len(tamanos) == 1
     finally:
         app._al_cerrar_ventana()

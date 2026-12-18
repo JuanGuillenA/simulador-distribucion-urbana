@@ -23,7 +23,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 - **Python 3.14.x en ambas computadoras** (misma versión menor, porque `randint` puede cambiar entre versiones). Equipo de medición: Python 3.14.11 (Homebrew) con Tcl/Tk 9.1.0 (`python-tk@3.14`).
   - Se comprobó con un script desechable que Python 3.14.4 y 3.14.11 reproducen **exactamente** los valores de referencia de `test_referencia.py` (N = 23 y N = 10 000, obtenidos con 3.13).
   - Se comprobó que Tk 9.1 funciona con matplotlib 3.11.2: se creó una ventana con `FigureCanvasTkAgg`, `NavigationToolbar2Tk` y `broken_barh`.
-- Dependencias fijadas en `requirements.txt`: matplotlib 3.11.2, psutil 7.2.2 y pytest 9.2.0. No cambiarlas sin avisar.
+- Dependencias fijadas en `requirements.txt`: matplotlib 3.11.2, pillow 13.0.0, psutil 7.2.2 y pytest 9.2.0. No cambiarlas sin avisar.
 - Tk en macOS con Homebrew: `brew install python-tk@3.14`. En Windows viene con el instalador de python.org (marcar «tcl/tk and IDLE»).
 - Equipo de medición: Mac de Juan, macOS 26.5.1, Intel Core i5-1038NG7 @ 2.00 GHz (4 núcleos físicos, 8 lógicos), 16 GB de RAM.
 - Cada integrante crea su propio `.venv` (no se sube):
@@ -31,7 +31,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
   - Windows (PowerShell): `py -3.14 -m venv .venv` y luego `.venv\Scripts\Activate.ps1`. Si PowerShell bloquea el script, ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. En cmd: `.venv\Scripts\activate.bat`.
   - Después: `python -m pip install -r requirements.txt` y `python -m pytest -v`
 - Comprobar Tk: `python -c "import tkinter; print(tkinter.TkVersion)"`.
-- Con una copia recién bajada (tras la Fase 1) deben pasar **192 pruebas** y no debe saltarse ninguna. Si alguna se salta por falta de Tk, instalar Tk antes de seguir.
+- Con una copia recién bajada (tras la Fase 5) deben pasar **248 pruebas** en macOS. En Windows se salta una, la de ⌘Q. Si se saltan otras por falta de Tk, instalar Tk antes de seguir.
 - Para ver qué falta de una fase: `grep -rn 'NotImplementedError("Fase 2")' distribucion tests` (macOS) o `Select-String -Path distribucion\*.py,distribucion\gui\*.py,tests\*.py -Pattern 'Fase 2"'` (PowerShell).
 
 ## Estado de las fases
@@ -43,7 +43,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 | 2 | `EjecucionSecuencial` (y la base `Ejecucion`) + prueba con los valores de referencia | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
 | 3 | `trabajador_main`, `EjecucionMultiproceso` y `MonitorProcesos` + pruebas 3, 4, 6 y 7 | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
 | 4 | GUI completa, CSV de experimentos y entorno | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
-| 5 | `analisis/resumen_experimentos.py`, `docs/validacion.md` y el procedimiento de las 18 ejecuciones | Pendiente | | |
+| 5 | `analisis/resumen_experimentos.py`, `docs/validacion.md` y el procedimiento de las 18 ejecuciones | ✅ Hecha (faltan las 18 mediciones) | Juan Alberto Guillén | 2026-12-18 |
 | 6 | README, diagramas y borrador del informe | Pendiente | | |
 
 ## Convenciones del esqueleto (Fase 0)
@@ -69,9 +69,9 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 | `distribucion/monitor.py` | `MonitorProcesos`, `EstadoTrabajador` (métodos) | 3 ✅ |
 | `distribucion/experimentos.py` | `InfoEntorno`, `RegistroExperimentos`, `ComparacionModos` | 4 ✅ |
 | `distribucion/gui/*.py` | `AplicacionDistribucion` y paneles, Gantt | 4 ✅ |
-| `analisis/resumen_experimentos.py` | Todo el script | 5 |
+| `analisis/resumen_experimentos.py` | Todo el script | 5 ✅ |
 | `README.md`, `docs/diagrama_clases.md`, `docs/informe_borrador.md` | Documentación | 6 |
-| `docs/validacion.md` | Procedimientos manuales | 5 |
+| `docs/validacion.md` | Procedimientos manuales | 5 ✅ |
 
 ## Registro de fases
 
@@ -291,3 +291,85 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 - Verificación por terminal: **227 pruebas aprobadas**. Se midieron fuera de
   pantalla ventanas de 600×600, 715×820 y 1200×900: las tarjetas y botones
   quedaron visibles y el contenido cambió de columnas según el espacio.
+
+### Revisión de las fases 2, 3 y 4 en el equipo de medición
+
+- **Integrante:** Juan Alberto Guillén (Claude Code). **Fecha:** 2026-12-18.
+- **Resultado:** las fases 2, 3 y 4 cumplen la guía. Las 227 pruebas existentes
+  pasan en macOS con Python 3.14.11 y Tk 9.1. Se encontraron tres errores que no
+  aparecen en Windows o dependen del azar, y se corrigieron de forma mínima:
+  1. **⌘Q en macOS dejaba trabajadores huérfanos.** «Salir» no pasa por
+     `WM_DELETE_WINDOW`. `gui/app.py` registra ahora `::tk::mac::Quit` con el
+     mismo cierre ordenado.
+  2. **`P04_FALLO=salida:N` a veces no terminaba** (13 de 180 ejecuciones).
+     `os._exit` podía matar el hilo alimentador con el candado de
+     `cola_resultados` tomado. `trabajador.py` vacía la cola antes de salir; el
+     fallo sigue siendo abrupto: código 3 y sin mensaje `salida`.
+  3. **La muerte real de un trabajador (`kill -9`) podía congelar la ventana**
+     (7 de 40 ejecuciones congeladas o sin terminar). `Event.is_set()` usa un
+     candado; si el trabajador muere con él tomado, `evento.set()` no vuelve.
+     En `multiproceso.py`, tras una muerte abrupta el principal no toca el
+     evento: envía centinelas, espera `TIMEOUT_CIERRE_S` y, si alguno no puede
+     salir, usa `terminate()` como emergencia y lo registra. Es la única
+     diferencia con el paso 5 del protocolo. Cancelar y cerrar no cambian.
+- **Archivos:** `distribucion/multiproceso.py`, `distribucion/trabajador.py`,
+  `distribucion/gui/app.py`, `tests/test_fallos.py` y `tests/test_gui.py`.
+- **Pruebas:** `python -m pytest -v` → **229 pasan**. Las 2 nuevas fallan sin las
+  correcciones. Después de ellas: 0 de 180 y 0 de 40 ejecuciones sin terminar, y
+  ⌘Q con trabajadores activos no deja ningún PID vivo.
+- **Pendientes:**
+  - [x] Sacar de `resultados/` las 21 ejecuciones de prueba hechas en Windows. Están
+    en `resultados/pruebas_windows/`.
+  - [x] Declarar Pillow en `requirements.txt` (`pillow==13.0.0`). **Ariel:** la versión
+    tiene que ser esa; basta con repetir `python -m pip install -r requirements.txt`.
+  - [x] El recuento de procesos vivos al cerrar también se escribe en la terminal.
+  - [x] Unificar el separador de miles: siempre un espacio (`10 000`).
+
+### Corrección de la lentitud al pulsar los botones
+
+- **Integrante:** Juan Alberto Guillén (Claude Code), por aviso de Ariel. **Fecha:** 2026-12-18.
+- **Síntoma:** al pulsar un botón la ventana tardaba en responder. En la última ejecución de
+  Windows los trabajadores terminaron a los 0,33 s y la aplicación cerró a los 2,34 s.
+- **Causa:** al empezar y al terminar cambiaba el tamaño de algún control (aparecía «Cancelar»,
+  o un texto ocupaba otro ancho) y Tk recolocaba y repintaba toda la pantalla. Parte de ese
+  trabajo caía dentro del tiempo medido.
+- **Cambios:**
+  1. «Cancelar» está siempre a la vista y solo se habilita durante una ejecución.
+  2. Los textos que cambian al ejecutar tienen tamaño fijo. Al agregar uno nuevo en la sección
+     Ejecución, darle también tamaño fijo; hay una prueba que lo vigila.
+  3. El guardado (CSV, Gantt y PNG) se hace por pasos con `after()`. Los botones se habilitan al
+     terminar, y cerrar la ventana a la mitad no pierde los archivos.
+  4. matplotlib se importa por partes mientras la ventana está libre, nunca durante una ejecución.
+  5. La rueda avanzaba hasta el final en un solo paso y el panel táctil no hacía nada: Tk 9
+     cambió las unidades y usa el evento `<TouchpadScroll>`.
+- **Resultado en el equipo de medición:**
+
+  | | Antes | Después |
+  |---|---|---|
+  | Respuesta al pulsar «ejecutar» | 320 a 583 ms | 15 a 56 ms |
+  | Bloqueo mayor al terminar | 759 ms | 184 ms |
+  | Secuencial de 10 000 días, ventana inicial / grande | 0,58 / 0,85 s | 0,25 / 0,24 s |
+
+- **Pendiente:**
+  - [ ] Ariel: confirmar en Windows que los botones responden bien. No se pudo probar ahí.
+
+### Fase 5 · Análisis de experimentos y validación
+
+- **Integrante:** Juan Alberto Guillén (Claude Code). **Fecha:** 2026-12-18.
+- **Archivos:** `analisis/resumen_experimentos.py`, `tests/test_resumen_experimentos.py`,
+  `docs/validacion.md` y la sección «Procedimiento de las 18 ejecuciones» del `README.md`.
+- **Decisiones:**
+  1. El análisis no genera nada si faltan o sobran repeticiones, si hay filas de otro entorno
+     (versión de Python o Tk) o si los enteros no coinciden. Dice qué falta, así que sirve para
+     seguir el avance.
+  2. `verificar_entorno`, `calcular_desglose` y los argumentos opcionales de `escribir_resumen`
+     son agregados; los nombres y firmas del esqueleto se conservan.
+  3. Desglose: cómputo = utilización × segundos; coordinación = total − arranque − cómputo.
+  4. Las mediciones se alternan en tres rondas, para repartir por igual el calentamiento del
+     procesador, y siempre con la sección Ejecución a la vista.
+- **Pruebas:** `python -m pytest -v` → **248 pasan** (Python 3.14.11, Tk 9.1). Además se ensayó
+  el procedimiento completo en una copia aislada. Esos tiempos no se guardaron ni se usan.
+- **Pendientes:**
+  - [ ] Juan: commit, las 18 mediciones (README) y después `python -m analisis.resumen_experimentos`.
+  - [ ] Juan: procedimientos V1 a V9 de `docs/validacion.md`, con capturas.
+  - [ ] Fase 6: README completo, diagramas y borrador del informe.

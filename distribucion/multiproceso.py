@@ -11,7 +11,10 @@ Reglas clave:
   haber un interbloqueo con el hilo alimentador de la cola.
 - El fin nunca se decide con ``Queue.empty()`` ni ``qsize()``, sino con los
   mensajes ``salida`` y el estado de los procesos.
-- ``terminate()`` solo se usa como emergencia en ``cerrar()`` y queda registrado.
+- ``terminate()`` solo se usa como emergencia y queda registrado: si vence el
+  plazo de ``cerrar()``, o si un trabajador murió de golpe y los demás no salen.
+  Un proceso que muere así puede dejar tomado un candado de las colas o del
+  evento, y entonces los otros ya no pueden terminar por su cuenta.
 """
 
 from __future__ import annotations
@@ -108,6 +111,7 @@ class EjecucionMultiproceso(Ejecucion):
         self._cancelacion_pedida = False
         self._fallo_detectado = False
         self._cierre_realizado = False
+        self._limite_salida: float | None = None  # plazo tras una muerte inesperada
         self._pids_terminados_a_la_fuerza: list[int] = []
 
     # ---- interfaz Ejecucion ------------------------------------------------
@@ -157,6 +161,8 @@ class EjecucionMultiproceso(Ejecucion):
                 self._despachar()
             self._drenar_resultados()
             self._vigilar_procesos()
+            if self._limite_salida is not None and time.perf_counter() >= self._limite_salida:
+                self._terminar_de_emergencia()
             if all(not proceso.is_alive() for proceso in self._procesos):
                 self._drenar_resultados()
                 if all(
@@ -180,8 +186,7 @@ class EjecucionMultiproceso(Ejecucion):
         self._cancelacion_pedida = True
         self._estado = EstadoEjecucion.CANCELANDO
         self._registrar("Cancelación solicitada")
-        if self._evento_cancelar is not None:
-            self._evento_cancelar.set()
+        self._activar_evento()
         self._enviar_centinelas()
 
     def cerrar(self, timeout: float = TIMEOUT_CIERRE_S) -> list[int]:
@@ -205,14 +210,7 @@ class EjecucionMultiproceso(Ejecucion):
         if not self.terminada:
             self._detener_por_error("Venció el plazo de cierre de los trabajadores")
             self._drenar_resultados()
-            for proceso in self._procesos:
-                if proceso.is_alive():
-                    assert proceso.pid is not None
-                    self._pids_terminados_a_la_fuerza.append(proceso.pid)
-                    self._registrar(f"Cierre de emergencia: terminate() al PID {proceso.pid}")
-                    proceso.terminate()
-            for proceso in self._procesos:
-                proceso.join(TIMEOUT_JOIN_S)
+            self._terminar_de_emergencia()
             self._drenar_resultados()
             self._finalizar()
         return [p.pid for p in self._procesos if p.is_alive() and p.pid is not None]
@@ -246,6 +244,33 @@ class EjecucionMultiproceso(Ejecucion):
         Las pruebas lo usan para comprobar que se canceló «sin terminate()».
         """
         return self._pids_terminados_a_la_fuerza.copy()
+
+    def _activar_evento(self) -> None:
+        """Activa el evento, salvo que un trabajador haya muerto de golpe.
+
+        ``Event`` protege su estado con un candado que cada trabajador toma al
+        consultarlo. Si uno muere con él tomado, ``set()`` bloquearía la GUI
+        para siempre. En ese caso bastan los centinelas y el plazo de
+        ``_limite_salida``. Los códigos 0 y 1 son salidas ordenadas de Python,
+        que sí sueltan los candados.
+        """
+        if self._evento_cancelar is None or any(
+            proceso.exitcode not in (None, 0, 1) for proceso in self._procesos
+        ):
+            return
+        self._evento_cancelar.set()
+
+    def _terminar_de_emergencia(self) -> None:
+        """``terminate()`` y ``join()`` a los trabajadores que sigan vivos (queda registrado)."""
+        for id_trab, proceso in enumerate(self._procesos):
+            if proceso.is_alive():
+                assert proceso.pid is not None
+                self._pids_terminados_a_la_fuerza.append(proceso.pid)
+                self._errores_trabajadores.add(id_trab)
+                self._registrar(f"Cierre de emergencia: terminate() al PID {proceso.pid}")
+                proceso.terminate()
+        for proceso in self._procesos:
+            proceso.join(TIMEOUT_JOIN_S)
 
     def _enviar_centinelas(self) -> None:
         """Envía exactamente un centinela por trabajador configurado."""
@@ -365,6 +390,7 @@ class EjecucionMultiproceso(Ejecucion):
         Si un proceso ya no está vivo y no llegó su ``salida`` ni su ``error``,
         aun después de volver a drenar la cola, se registra el error, p. ej.
         «El trabajador 2 (PID 4567) terminó inesperadamente con código 3».
+        Desde ahí los demás tienen ``TIMEOUT_CIERRE_S`` para salir solos.
         """
         for id_trab, proceso in enumerate(self._procesos):
             if proceso.is_alive() or proceso.exitcode is None:
@@ -376,6 +402,8 @@ class EjecucionMultiproceso(Ejecucion):
                 self._muertos_observados.add(id_trab)
                 continue
             self._errores_trabajadores.add(id_trab)
+            if self._limite_salida is None:
+                self._limite_salida = time.perf_counter() + TIMEOUT_CIERRE_S
             self._detener_por_error(
                 f"El trabajador {id_trab} (PID {proceso.pid}) terminó "
                 f"inesperadamente con código {proceso.exitcode}"
@@ -388,8 +416,7 @@ class EjecucionMultiproceso(Ejecucion):
             self._registrar(motivo)
         self._fallo_detectado = True
         self._estado = EstadoEjecucion.CANCELANDO
-        if self._evento_cancelar is not None:
-            self._evento_cancelar.set()
+        self._activar_evento()
         self._enviar_centinelas()
 
     def _finalizar(self) -> None:

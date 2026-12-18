@@ -12,18 +12,21 @@ import tkinter as tk
 from pathlib import Path
 import time
 from tkinter import filedialog, messagebox, ttk
+from typing import Iterator
 
 from distribucion.configuracion import CasoDistribucion, ErrorConfiguracion, ParametrosEjecucion
 from distribucion.constantes import (
-    DIR_GANTT, DIR_LOTES, INTERVALO_REFRESCO_UI_MS, RUTA_CASO_POR_DEFECTO,
-    RUTA_ENTORNO_JSON, RUTA_EXPERIMENTOS_CSV, VARIABLE_ENTORNO_FALLO,
+    DIR_GANTT, DIR_LOTES, INTERVALO_REFRESCO_UI_MS, PAUSA_ENTRE_PASOS_MS,
+    RUTA_CASO_POR_DEFECTO, RUTA_ENTORNO_JSON, RUTA_EXPERIMENTOS_CSV, VARIABLE_ENTORNO_FALLO,
 )
 from distribucion.ejecucion import Ejecucion, EstadoEjecucion, ModoEjecucion
 from distribucion.experimentos import ComparacionModos, InfoEntorno, RegistroExperimentos
 from distribucion.gui.ayuda import mostrar_ayuda
 from distribucion.gui.componentes import Icono, TarjetaRedondeada
 from distribucion.gui.estilo import FUENTE_SISTEMA, NAVY, aplicar_estilo, px
-from distribucion.gui.panel_gantt import PanelGantt, crear_figura_gantt, guardar_figura
+from distribucion.gui.panel_gantt import (
+    PanelGantt, crear_figura_gantt, guardar_figura, precargar_matplotlib,
+)
 from distribucion.gui.panel_monitor import PanelMonitor
 from distribucion.gui.navegacion import BarraLateral, VistaDesplazable
 from distribucion.gui.paneles import (
@@ -72,6 +75,9 @@ class AplicacionDistribucion(tk.Tk):
         self._ultimo_refresco = 0.0
         self._temporizador: str | None = None
         self._resumen_guardado = False
+        self._guardado: Iterator[None] | None = None  # pasos de guardado pendientes
+        self._precarga = precargar_matplotlib()
+        self._temporizador_precarga: str | None = None
         self._cerrando = False
 
         cabecera = ttk.Frame(self, style="Topbar.TFrame", padding=(px(self, 11), px(self, 11)))
@@ -155,7 +161,32 @@ class AplicacionDistribucion(tk.Tk):
         self._vista_actual: str | None = None
         self.mostrar_vista("resumen")
         self.protocol("WM_DELETE_WINDOW", self._al_cerrar_ventana)
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            # En macOS, ⌘Q y «Salir» no pasan por WM_DELETE_WINDOW: sin esto,
+            # Tk termina el proceso y deja huérfanos a los trabajadores.
+            self.createcommand("::tk::mac::Quit", self._al_cerrar_ventana)
         self.cargar_json(self._ruta_json)
+        self._temporizador_precarga = self.after(PAUSA_ENTRE_PASOS_MS, self._avanzar_precarga)
+
+    @property
+    def _ocupada(self) -> bool:
+        """``True`` desde que empieza una ejecución hasta que se guardan sus resultados."""
+        return self._ejecucion is not None and not self._resumen_guardado
+
+    def _avanzar_precarga(self) -> None:
+        """Importa matplotlib por partes mientras la ventana está libre.
+
+        Se detiene si empieza una ejecución, para no alterar la medición; lo que
+        falte se importa al guardar el Gantt.
+        """
+        self._temporizador_precarga = None
+        if self._ocupada or self._cerrando:
+            return
+        for _ in self._precarga:
+            self._temporizador_precarga = self.after(
+                PAUSA_ENTRE_PASOS_MS, self._avanzar_precarga
+            )
+            return
 
     def mostrar_vista(self, clave: str) -> None:
         """Abre una sección desde la barra lateral."""
@@ -212,7 +243,7 @@ class AplicacionDistribucion(tk.Tk):
         Returns:
             ``True`` si el caso es válido. Si no, avisa indicando el campo.
         """
-        if self._ejecucion is not None and not self._ejecucion.terminada:
+        if self._ocupada:
             return False
         self._caso = None
         self._registro_experimentos = None
@@ -243,9 +274,7 @@ class AplicacionDistribucion(tk.Tk):
         Deshabilita los campos y los botones de ejecutar y habilita Cancelar.
         No permite ejecuciones superpuestas.
         """
-        if self._caso is None or (
-            self._ejecucion is not None and not self._ejecucion.terminada
-        ):
+        if self._caso is None or self._ocupada:
             return
         textos = self.panel_parametros.leer_textos()
         try:
@@ -354,26 +383,44 @@ class AplicacionDistribucion(tk.Tk):
             self._al_terminar()
 
     def _al_terminar(self) -> None:
-        """Muestra los resultados y registra el CSV.
+        """Muestra los resultados y empieza a guardarlos.
 
-        Además actualiza la comparación, dibuja el Gantt (después de detener el
-        cronómetro), guarda el PNG y el CSV de lotes, y rehabilita los controles.
+        El guardado (CSV, entorno y Gantt) se hace por pasos con ``after()``, ya
+        detenido el cronómetro. Los controles se habilitan al final: antes
+        parecían disponibles mientras la ventana todavía no podía responder.
+        Al cerrar la ventana, los pasos que falten se completan de una vez.
         """
         ejecucion = self._ejecucion
         if ejecucion is None or not ejecucion.terminada or self._resumen_guardado:
             return
-        self._resumen_guardado = True
+        if self._guardado is None:
+            self._guardado = self._guardar_resultados(ejecucion)
+        if self._cerrando:
+            for _ in self._guardado:
+                pass
+        else:
+            self._avanzar_guardado()
+
+    def _avanzar_guardado(self) -> None:
+        """Ejecuta un paso del guardado y devuelve el control a Tk."""
+        self._temporizador = None
+        if self._guardado is None:
+            return
+        for _ in self._guardado:
+            self._temporizador = self.after(PAUSA_ENTRE_PASOS_MS, self._avanzar_guardado)
+            return
+
+    def _guardar_resultados(self, ejecucion: Ejecucion) -> Iterator[None]:
+        """Pasos de ``_al_terminar``; cada ``yield`` deja que la ventana atienda al usuario."""
+        self.panel_controles.deshabilitar_cancelar()
         self._actualizar_visual(forzar=True)
         resumen = ejecucion.resumen()
         assert self._caso is not None
         self.panel_resultados.mostrar(resumen, self._caso)
         self._comparacion.registrar(resumen)
         self.panel_comparacion.mostrar(self._comparacion.filas())
-        self.panel_parametros.mostrar_modo(False)
-        self.panel_parametros.habilitar(True)
-        self.panel_controles.establecer_en_curso(False)
-        if not self._cerrando:
-            self.barra_lateral.mostrar_estado("Guardando resultados…")
+        self.barra_lateral.mostrar_estado("Guardando resultados…")
+        yield
         errores_exportacion: list[str] = []
         try:
             entorno = InfoEntorno.recolectar()
@@ -382,11 +429,14 @@ class AplicacionDistribucion(tk.Tk):
             self._registro_experimentos.registrar(resumen, entorno)
         except (OSError, ValueError) as exc:
             errores_exportacion.append(f"No se pudo guardar el CSV o el entorno: {exc}")
+        yield
         if isinstance(ejecucion, EjecucionMultiproceso) and ejecucion.monitor is not None:
+            yield from self._precarga
             try:
                 monitor = ejecucion.monitor
                 monitor.exportar_lotes_csv(DIR_LOTES / f"{resumen.id_ejecucion}.csv")
                 figura = crear_figura_gantt(monitor, "Ejecución multiproceso")
+                yield
                 guardar_figura(figura, DIR_GANTT / f"{resumen.id_ejecucion}.png")
                 if not self._cerrando:
                     self.panel_gantt.mostrar(figura, monitor.resumen(), monitor)
@@ -396,24 +446,30 @@ class AplicacionDistribucion(tk.Tk):
         self.barra_lateral.mostrar_estado(resumen.estado.value.capitalize())
         if self._vista_actual == "gantt":
             self.panel_gantt.activar()
-        if not self._cerrando:
-            if resumen.errores or errores_exportacion:
-                messagebox.showerror(
-                    "La ejecución terminó con avisos",
-                    "\n".join((*resumen.errores, *errores_exportacion)), parent=self,
-                )
+        self.panel_parametros.mostrar_modo(False)
+        self.panel_parametros.habilitar(True)
+        self.panel_controles.establecer_en_curso(False)
+        self._guardado = None
+        self._resumen_guardado = True
+        if not self._cerrando and (resumen.errores or errores_exportacion):
+            messagebox.showerror(
+                "La ejecución terminó con avisos",
+                "\n".join((*resumen.errores, *errores_exportacion)), parent=self,
+            )
 
     def _al_cerrar_ventana(self) -> None:
         """Manejador de ``WM_DELETE_WINDOW``.
 
         Si hay trabajadores activos, muestra «Cerrando…» y llama a
         ``ejecucion.cerrar()``. Registra cuántos procesos quedaron vivos
-        (debe ser 0) y destruye la ventana.
+        (debe ser 0) y destruye la ventana. Si faltaba guardar resultados,
+        termina de guardarlos antes.
         """
         self._cerrando = True
-        if self._temporizador is not None:
-            self.after_cancel(self._temporizador)
-            self._temporizador = None
+        for temporizador in (self._temporizador, self._temporizador_precarga):
+            if temporizador is not None:
+                self.after_cancel(temporizador)
+        self._temporizador = self._temporizador_precarga = None
         ejecucion = self._ejecucion
         if ejecucion is not None and not ejecucion.terminada:
             self.panel_progreso.actualizar(
@@ -424,6 +480,10 @@ class AplicacionDistribucion(tk.Tk):
             self.update_idletasks()
             vivos = ejecucion.cerrar()
             self.panel_registro.agregar(ejecucion.extraer_registro())
-            self.panel_registro.agregar([f"Cierre de ventana: {len(vivos)} procesos activos"])
-            self._al_terminar()
+            # El Registro desaparece con la ventana; la terminal conserva la evidencia.
+            pids = ", ".join(str(pid) for pid in getattr(ejecucion, "pids", [])) or "ninguno"
+            mensaje = f"Cierre de ventana: {len(vivos)} procesos activos (trabajadores: {pids})"
+            self.panel_registro.agregar([mensaje])
+            print(mensaje, flush=True)
+        self._al_terminar()
         self.destroy()

@@ -9,10 +9,11 @@ Se dibuja **después** de detener el cronómetro, para no alterar la medición.
 
 from __future__ import annotations
 
+from importlib import import_module
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final, Iterator
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
@@ -21,6 +22,25 @@ from distribucion.gui.ayuda import activar_ayuda
 from distribucion.gui.componentes import BotonRedondeado, Icono
 from distribucion.gui.estilo import AZUL, px
 from distribucion.monitor import MonitorProcesos, ResumenGantt
+
+
+#: Partes de matplotlib que usa el Gantt, en el orden en que dependen unas de otras.
+MODULOS_GANTT: Final[tuple[str, ...]] = (
+    "numpy", "matplotlib", "matplotlib.font_manager", "matplotlib.text",
+    "matplotlib.backend_bases", "matplotlib.axes", "matplotlib.projections",
+    "matplotlib.figure", "matplotlib.backends.backend_tkagg",
+)
+
+
+def precargar_matplotlib() -> Iterator[None]:
+    """Importa matplotlib de a un módulo por paso.
+
+    Importarlo de una vez congela la ventana cerca de un segundo. Quien la usa
+    devuelve el control a Tk entre un paso y el siguiente.
+    """
+    for nombre in MODULOS_GANTT:
+        import_module(nombre)
+        yield
 
 
 def crear_figura_gantt(

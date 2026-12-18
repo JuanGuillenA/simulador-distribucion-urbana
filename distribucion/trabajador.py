@@ -131,6 +131,10 @@ def trabajador_main(
                 if fallo.get("modo") == FALLO_EXCEPCION:
                     raise RuntimeError("Fallo simulado")
                 if fallo.get("modo") == FALLO_SALIDA_ABRUPTA:
+                    # Vaciar antes la cola: si el hilo alimentador muere a mitad de
+                    # un envío deja tomado su candado y bloquea a los demás.
+                    cola_resultados.close()
+                    cola_resultados.join_thread()
                     os._exit(CODIGO_SALIDA_ABRUPTA)
             parcial = AcumuladorResultados.nuevo(simulador.caso.ids_vehiculos)
             fin_real = inicio_actual

@@ -99,8 +99,9 @@ class BarraLateral(ttk.Frame):
         Icono(estado, "estado", "#1DCA92", fondo=NAVY, tamano=15).pack(
             side="left", padx=(0, 5)
         )
-        ttk.Label(estado, textvariable=self._estado, style="NavStatus.TLabel").pack(
-            side="left"
+        # Con width=1 el texto no cambia el tamaño pedido ni recoloca la ventana.
+        ttk.Label(estado, textvariable=self._estado, style="NavStatus.TLabel", width=1).pack(
+            side="left", fill="x", expand=True
         )
         ElementoNavegacion(
             self, "Entorno", "entorno", al_mostrar_entorno
@@ -121,7 +122,12 @@ class BarraLateral(ttk.Frame):
 
 
 class VistaDesplazable(ttk.Frame):
-    """Contenedor con desplazamiento vertical para pantallas pequeñas."""
+    """Contenedor con desplazamiento vertical para pantallas pequeñas.
+
+    Desde Tk 8.7, ``<MouseWheel>`` usa 120 unidades por muesca en todos los
+    sistemas (antes, en macOS, 1 por línea). Desde Tk 9, el panel táctil envía
+    ``<TouchpadScroll>``, con el desplazamiento vertical en los 16 bits bajos.
+    """
 
     def __init__(self, maestro: ttk.Widget) -> None:
         super().__init__(maestro, style="App.TFrame")
@@ -129,7 +135,7 @@ class VistaDesplazable(ttk.Frame):
         self.rowconfigure(0, weight=1)
         self._lienzo = tk.Canvas(
             self, background=FONDO, highlightthickness=0, borderwidth=0,
-            width=1, height=1, yscrollincrement=px(self, 18),
+            width=1, height=1, yscrollincrement=1,
         )
         self._barra = ttk.Scrollbar(
             self, orient="vertical", command=self._lienzo.yview, style="Slim.Vertical.TScrollbar",
@@ -148,7 +154,11 @@ class VistaDesplazable(ttk.Frame):
         self.contenido.bind("<Configure>", self._actualizar_desplazamiento)
         self._lienzo.bind("<Configure>", self._ajustar_ancho)
         self._activa = False
-        self.bind_all("<MouseWheel>", self._desplazar, add="+")
+        self._pixeles_pendientes = 0.0
+        self._temporizador_rueda: str | None = None
+        self.bind_all("<MouseWheel>", self._al_girar_rueda, add="+")
+        if tk.TkVersion >= 9:
+            self.bind_all("<TouchpadScroll>", self._al_deslizar, add="+")
 
     def _actualizar_desplazamiento(self, _evento: tk.Event) -> None:
         tamano = (self._lienzo.winfo_width(), self.contenido.winfo_height())
@@ -176,7 +186,16 @@ class VistaDesplazable(ttk.Frame):
             self._barra.place_forget()
         self._barra_visible = visible
 
-    def _desplazar(self, evento: tk.Event) -> None:
+    def _al_girar_rueda(self, evento: tk.Event) -> None:
+        unidades = 120 if sys.platform == "win32" or tk.TkVersion >= 8.7 else 1
+        self._desplazar(evento, -evento.delta / unidades * px(self, 40))
+
+    def _al_deslizar(self, evento: tk.Event) -> None:
+        vertical = evento.delta & 0xFFFF
+        self._desplazar(evento, -(vertical - 0x10000 if vertical >= 0x8000 else vertical))
+
+    def _desplazar(self, evento: tk.Event, pixeles: float) -> None:
+        """Acumula el movimiento y lo aplica junto: el panel táctil envía ráfagas de eventos."""
         if not self._activa:
             return
         widget = self.winfo_containing(evento.x_root, evento.y_root)
@@ -184,10 +203,16 @@ class VistaDesplazable(ttk.Frame):
             widget = widget.master
         if widget is not self:
             return
-        pasos = -int(evento.delta / 120) if sys.platform == "win32" else -evento.delta
-        if pasos == 0 and evento.delta:
-            pasos = -1 if evento.delta > 0 else 1
-        self._lienzo.yview_scroll(pasos, "units")
+        self._pixeles_pendientes += pixeles
+        if self._temporizador_rueda is None:
+            self._temporizador_rueda = self.after(15, self._aplicar_desplazamiento)
+
+    def _aplicar_desplazamiento(self) -> None:
+        self._temporizador_rueda = None
+        pixeles = int(self._pixeles_pendientes)
+        self._pixeles_pendientes -= pixeles
+        if pixeles:
+            self._lienzo.yview_scroll(pixeles, "units")
 
     def activar(self, activo: bool) -> None:
         self._activa = activo
