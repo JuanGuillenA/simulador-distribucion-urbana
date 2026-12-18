@@ -8,9 +8,20 @@ devuelve el control; la GUI lo vuelve a llamar con
 
 from __future__ import annotations
 
+import time
+import traceback
+
 from distribucion.configuracion import CasoDistribucion, ParametrosEjecucion
-from distribucion.constantes import TIMEOUT_CIERRE_S
-from distribucion.ejecucion import Ejecucion, ModoEjecucion
+from distribucion.constantes import (
+    DIAS_ENTRE_LECTURAS_RELOJ,
+    INTERVALO_SONDEO_SECUENCIAL_MS,
+    PRESUPUESTO_PASO_SECUENCIAL_MS,
+    TIMEOUT_CIERRE_S,
+)
+from distribucion.ejecucion import Ejecucion, EstadoEjecucion, ModoEjecucion
+from distribucion.lotes import Lote, generar_lotes
+from distribucion.modelo import SimuladorJornada
+from distribucion.resultados import AcumuladorResultados
 
 
 class EjecucionSecuencial(Ejecucion):
@@ -35,30 +46,110 @@ class EjecucionSecuencial(Ejecucion):
 
     def __init__(self, caso: CasoDistribucion, parametros: ParametrosEjecucion) -> None:
         """Prepara la ejecución. ``parametros.trabajadores`` se ignora (no aplica)."""
-        raise NotImplementedError("Fase 2")
+        super().__init__(caso, parametros)
+        self._lotes: list[Lote] = []
+        self._indice_lote = 0
+        self._proximo_dia = 0
+        self._parcial: AcumuladorResultados | None = None
+        self._simulador: SimuladorJornada | None = None
 
     def iniciar(self) -> None:
         """Inicia el cronómetro y prepara lotes y simulador (ver ``Ejecucion.iniciar``)."""
-        raise NotImplementedError("Fase 2")
+        self._comenzar()
+        try:
+            self._lotes = generar_lotes(self.parametros.dias, self.parametros.tamano_lote)
+            self._simulador = SimuladorJornada(self.caso, self.parametros)
+            self._registrar(f"Preparados {len(self._lotes)} lotes")
+        except Exception as exc:
+            self._errores.append(f"No se pudo preparar la ejecución: {exc}")
+            self._registrar(traceback.format_exc().rstrip())
+            self._finalizar(EstadoEjecucion.FALLIDA)
+
+    def _consolidar_parcial(self) -> None:
+        """Combina los días completos del lote en curso, si existen."""
+        if self._parcial is not None:
+            self._acumulador.combinar(self._parcial)
+            self._parcial = None
+
+    def _verificar_y_finalizar(self) -> None:
+        """Exige el número y la suma de identificadores esperados."""
+        dias = self.parametros.dias
+        suma_esperada = dias * (dias - 1) // 2
+        if self.dias_completados != dias or self._acumulador.suma_ids != suma_esperada:
+            mensaje = (
+                "La ejecución secuencial no completó exactamente los días esperados: "
+                f"días {self.dias_completados}/{dias}, "
+                f"suma de identificadores {self._acumulador.suma_ids}/{suma_esperada}"
+            )
+            self._errores.append(mensaje)
+            self._registrar(mensaje)
+            self._finalizar(EstadoEjecucion.FALLIDA)
+            return
+        self._finalizar(EstadoEjecucion.COMPLETADA)
 
     def sondear(self) -> bool:
         """Calcula días durante un presupuesto corto (ver ``Ejecucion.sondear``)."""
-        raise NotImplementedError("Fase 2")
+        if self.estado is EstadoEjecucion.PREPARADA:
+            raise RuntimeError("inicie la ejecución antes de sondearla")
+        if self.terminada:
+            return False
+        if self.estado is EstadoEjecucion.CANCELANDO:
+            self._consolidar_parcial()
+            self._finalizar(EstadoEjecucion.CANCELADA)
+            return False
+
+        inicio_paso = time.perf_counter()
+        dias_desde_revision = 0
+        try:
+            assert self._simulador is not None
+            while self._indice_lote < len(self._lotes):
+                lote = self._lotes[self._indice_lote]
+                if self._parcial is None:
+                    self._parcial = AcumuladorResultados.nuevo(self.caso.ids_vehiculos)
+                    self._proximo_dia = lote.inicio
+                self._parcial.agregar(self._simulador.simular(self._proximo_dia))
+                self._proximo_dia += 1
+                dias_desde_revision += 1
+                if self._proximo_dia == lote.fin:
+                    self._consolidar_parcial()
+                    self._indice_lote += 1
+                if self._indice_lote == len(self._lotes):
+                    self._verificar_y_finalizar()
+                    return False
+                if dias_desde_revision >= DIAS_ENTRE_LECTURAS_RELOJ:
+                    dias_desde_revision = 0
+                    transcurrido_ms = (time.perf_counter() - inicio_paso) * 1000
+                    if transcurrido_ms >= PRESUPUESTO_PASO_SECUENCIAL_MS:
+                        return True
+        except Exception as exc:
+            self._consolidar_parcial()
+            self._errores.append(f"Falló la ejecución secuencial: {exc}")
+            self._registrar(traceback.format_exc().rstrip())
+            self._finalizar(EstadoEjecucion.FALLIDA)
+            return False
+        self._verificar_y_finalizar()
+        return False
 
     def cancelar(self) -> None:
         """Marca la cancelación; se aplica en el siguiente ``sondear()``."""
-        raise NotImplementedError("Fase 2")
+        if self.estado is EstadoEjecucion.EN_CURSO:
+            self._estado = EstadoEjecucion.CANCELANDO
+            self._registrar("Cancelación solicitada")
 
     def cerrar(self, timeout: float = TIMEOUT_CIERRE_S) -> list[int]:
         """Cancela si está en curso. Sin procesos, siempre devuelve ``[]``."""
-        raise NotImplementedError("Fase 2")
+        if self.estado is EstadoEjecucion.EN_CURSO:
+            self.cancelar()
+        if self.estado is EstadoEjecucion.CANCELANDO:
+            self.sondear()
+        return []
 
     @property
     def intervalo_sondeo_ms(self) -> int:
         """``INTERVALO_SONDEO_SECUENCIAL_MS``."""
-        raise NotImplementedError("Fase 2")
+        return INTERVALO_SONDEO_SECUENCIAL_MS
 
     @property
     def trabajadores(self) -> int:
         """Siempre 0 (no aplica)."""
-        raise NotImplementedError("Fase 2")
+        return 0

@@ -40,9 +40,9 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 |---|---|---|---|---|
 | 0 | Estructura, venv, requirements, .gitignore, esqueleto y bitácora | ✅ Hecha | Juan Alberto Guillén | 2026-12-16 |
 | 1 | Configuración, modelo, acumulador, indicadores y lotes + pruebas 1, 2, 5, 8 y 9 | ✅ Hecha | Juan Alberto Guillén | 2026-12-16 |
-| 2 | `EjecucionSecuencial` (y la base `Ejecucion`) + prueba con los valores de referencia | Pendiente | | |
-| 3 | `trabajador_main`, `EjecucionMultiproceso` y `MonitorProcesos` + pruebas 3, 4, 6 y 7 | Pendiente | | |
-| 4 | GUI completa, CSV de experimentos y entorno | Pendiente | | |
+| 2 | `EjecucionSecuencial` (y la base `Ejecucion`) + prueba con los valores de referencia | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
+| 3 | `trabajador_main`, `EjecucionMultiproceso` y `MonitorProcesos` + pruebas 3, 4, 6 y 7 | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
+| 4 | GUI completa, CSV de experimentos y entorno | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
 | 5 | `analisis/resumen_experimentos.py`, `docs/validacion.md` y el procedimiento de las 18 ejecuciones | Pendiente | | |
 | 6 | README, diagramas y borrador del informe | Pendiente | | |
 
@@ -61,14 +61,14 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 | `distribucion/modelo.py` | `SimuladorJornada`, `ResultadoJornada.completamente_puntual` | 1 ✅ |
 | `distribucion/resultados.py` | `AcumuladorResultados`, `Indicadores.desde_acumulador` | 1 ✅ |
 | `distribucion/lotes.py` | `Lote.dias`, `Lote.a_mensaje`, `generar_lotes` | 1 ✅ |
-| `distribucion/ejecucion.py` | Base `Ejecucion` (estado común y propiedades), `generar_id_ejecucion` | 2 |
-| `distribucion/secuencial.py` | `EjecucionSecuencial` | 2 |
-| `tests/utilidades.py` | `ejecutar_sin_gui` | 2 |
-| `distribucion/trabajador.py` | `trabajador_main`, `fallo_desde_entorno` | 3 |
-| `distribucion/multiproceso.py` | `EjecucionMultiproceso` | 3 |
-| `distribucion/monitor.py` | `MonitorProcesos`, `EstadoTrabajador` (métodos) | 3 |
-| `distribucion/experimentos.py` | `InfoEntorno`, `RegistroExperimentos`, `ComparacionModos` | 4 |
-| `distribucion/gui/*.py` | `AplicacionDistribucion` y paneles, Gantt | 4 |
+| `distribucion/ejecucion.py` | Base `Ejecucion` (estado común y propiedades), `generar_id_ejecucion` | 2 ✅ |
+| `distribucion/secuencial.py` | `EjecucionSecuencial` | 2 ✅ |
+| `tests/utilidades.py` | `ejecutar_sin_gui` | 2 ✅ |
+| `distribucion/trabajador.py` | `trabajador_main`, `fallo_desde_entorno` | 3 ✅ |
+| `distribucion/multiproceso.py` | `EjecucionMultiproceso` | 3 ✅ |
+| `distribucion/monitor.py` | `MonitorProcesos`, `EstadoTrabajador` (métodos) | 3 ✅ |
+| `distribucion/experimentos.py` | `InfoEntorno`, `RegistroExperimentos`, `ComparacionModos` | 4 ✅ |
+| `distribucion/gui/*.py` | `AplicacionDistribucion` y paneles, Gantt | 4 ✅ |
 | `analisis/resumen_experimentos.py` | Todo el script | 5 |
 | `README.md`, `docs/diagrama_clases.md`, `docs/informe_borrador.md` | Documentación | 6 |
 | `docs/validacion.md` | Procedimientos manuales | 5 |
@@ -110,8 +110,8 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 - **Pendientes:**
   - [x] Juan: instalar Tk (`brew install python-tk@3.14`). Hecho: Tk 9.1.0 y 21 pruebas que pasan. Homebrew actualizó Python a 3.14.11 y el `.venv` lo usa automáticamente.
   - [ ] Juan: no actualizar `python@3.14` con Homebrew mientras se hacen las 18 mediciones, para que todas usen la misma versión.
-  - [ ] Compañero: instalar Python 3.14.x con Tk, crear su `.venv` e instalar `requirements.txt`.
-  - [ ] Fase 3: decidir la semántica exacta de `fallo["trabajador"]` y `fallo["lote"]` con reparto dinámico (ver el docstring de `trabajador_main`).
+  - [x] Compañero: instalar Python 3.14.x con Tk, crear su `.venv` e instalar `requirements.txt`.
+  - [x] Fase 3: decidir la semántica exacta de `fallo["trabajador"]` y `fallo["lote"]` con reparto dinámico (ver el docstring de `trabajador_main`).
   - [ ] Decidir si `instrucciones_P04.md` y `Practica_Unidad_4.pdf` se suben al repositorio. No están en `.gitignore`.
 
 ### Fase 1 · Modelo de simulación y validación del JSON
@@ -144,5 +144,150 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
   - Los valores de referencia de N = 23 y N = 10 000 coinciden exactamente.
   - Chequeo de mutaciones hecho a mano en una copia del proyecto: se introdujeron 13 errores típicos y cada uno hizo fallar al menos una prueba. Entre ellos: `u <= p`, límite no inclusivo, sorteos en otro orden, sorteo omitido con p = 0 o 1, reloj sin reiniciar, meta estricta o en `float`, 12 entregas o 2 vehículos fijos, lote con `fin` inclusivo, coma decimal no aceptada y `bool` aceptado como entero.
 - **Pendientes:**
-  - [ ] Fase 2: la base `Ejecucion`, `EjecucionSecuencial`, `generar_id_ejecucion` y `ejecutar_sin_gui` (en `tests/utilidades.py`), más la prueba de referencia con `EjecucionSecuencial`.
-  - [ ] Fase 3: agregar a `tests/test_lotes.py` la ejecución multiproceso 23/10 con 2 trabajadores.
+  - [x] Fase 2: la base `Ejecucion`, `EjecucionSecuencial`, `generar_id_ejecucion` y `ejecutar_sin_gui` (en `tests/utilidades.py`), más la prueba de referencia con `EjecucionSecuencial`.
+  - [x] Fase 3: agregar a `tests/test_lotes.py` la ejecución multiproceso 23/10 con 2 trabajadores.
+
+### Fase 2 · Ejecución secuencial
+
+- **Integrante:** Ariel David Solano Rivera (ChatGPT/Codex). **Fecha:** 2026-12-17.
+- **SDD:** se creó `sdd/README.md` con el flujo de especificación por fase y
+  `sdd/fase-2.md` con contratos, decisiones y criterios de aceptación antes del código.
+- **Archivos completados:** `distribucion/ejecucion.py`, `distribucion/secuencial.py`,
+  `tests/utilidades.py`. Se amplió `tests/test_referencia.py` y se agregó
+  `tests/test_secuencial.py`.
+- **Decisiones:**
+  1. La base `Ejecucion` conserva estado, cronómetro, acumulador, errores y registro;
+     captura fecha local e ID al iniciar. El ID lleva microsegundos y un sufijo
+     aleatorio para evitar colisiones entre archivos de resultados.
+  2. El modo secuencial usa `generar_lotes` y un acumulador por lote. Cada sondeo
+     comprueba el presupuesto de 30 ms cada 50 jornadas y devuelve el control.
+  3. La cancelación y un fallo durante un lote consolidan las jornadas completas
+     del lote en curso. La meta solo se evalúa si el estado es `COMPLETADA`.
+  4. Antes de completar se verifican los días y `suma_ids`. El resumen conserva
+     la interfaz acordada para el futuro modo multiproceso.
+- **Pruebas:** `python -m pytest -v` → **201 pasan** en Windows con Python 3.11.9,
+  pytest 9.2.0 y Tk 8.6. Luego se instaló Python 3.14.11 con Tk 9.0, se creó
+  `.venv` con las dependencias fijadas y `.\.venv\Scripts\python.exe -m pytest -v`
+  → **201 pasan** también. Incluyen referencias de 23 y 10 000 días, ciclo de vida,
+  cancelación parcial, cierre, fallo, timeout y verificación de identificadores.
+  `git diff --check` no encontró errores de formato.
+- **Pendientes:**
+  - [x] Repetir la suite con Python 3.14.x y Tk en este equipo: 201 pruebas
+    aprobadas con Python 3.14.11 y Tk 9.0.
+  - [x] Fase 3: especificar e implementar trabajadores, coordinador y monitor;
+    decidir la semántica de la inyección de fallos con reparto dinámico.
+
+### Fase 3 · Ejecución multiproceso y monitor
+
+- **Integrante:** Ariel David Solano Rivera (ChatGPT/Codex). **Fecha:** 2026-12-17.
+- **SDD:** `sdd/fase-3.md` fija contratos, decisión de inyección de fallos y
+  criterios de aceptación antes de la implementación.
+- **Archivos completados:** `distribucion/trabajador.py`,
+  `distribucion/multiproceso.py` y `distribucion/monitor.py`. Se amplió
+  `tests/test_lotes.py` y se agregaron `tests/test_equivalencia.py`,
+  `tests/test_cancelacion_cierre.py` y `tests/test_fallos.py`.
+- **Decisiones:**
+  1. La inyección se activa por `id_lote` en cualquier trabajador que reciba el
+     lote; `fallo["trabajador"]` se conserva solo por compatibilidad. Así el
+     reparto dinámico no altera la prueba.
+  2. El principal usa `spawn` con `Process`, dos `Queue` y un `Event` del mismo
+     contexto. Despacha por colchón, valida cada lote antes de consolidarlo y
+     detecta salidas inesperadas tras otro sondeo de la cola de resultados.
+  3. La cancelación y el cierre normal son cooperativos. `terminate()` queda
+     reservado al vencimiento del plazo de `cerrar()` y se registra como
+     emergencia. Los procesos normales salen con código 0.
+  4. El monitor conserva tiempos absolutos de `perf_counter()`; el CSV de lotes
+     exporta segundos relativos a `t0` para facilitar el análisis y el Gantt.
+- **Pruebas:** `.\.venv\Scripts\python.exe -m pytest -v` → **218 pasan** en Windows
+  con Python 3.14.11, Tk 9.0 y pytest 9.2.0. Incluyen equivalencia exacta con
+  10 000 jornadas (1 y 2 trabajadores, lote 100 y 7), lotes 23/10 y extremos,
+  cancelación parcial, cierre con trabajadores activos, excepción y salida
+  abrupta, con PID inactivos al terminar.
+- **Pendiente:** Fase 4: crear su especificación SDD y conectar la GUI, el
+  registro CSV de experimentos, el entorno y el Gantt. Las comprobaciones
+  manuales de botones y cierre de ventana corresponden a esa fase.
+
+### Fase 4 · Interfaz gráfica y registro de experimentos
+
+- **Integrante:** Ariel David Solano Rivera (ChatGPT/Codex). **Fecha:** 2026-12-17.
+- **SDD:** `sdd/fase-4.md` describe la experiencia, los datos y los criterios de aceptación.
+- **Archivos completados:** `distribucion/experimentos.py` y los paneles de
+  `distribucion/gui/`; se agregó `distribucion/gui/estilo.py`.
+  Nuevas pruebas en `tests/test_experimentos.py` y `tests/test_gui.py`.
+- **Decisiones:**
+  1. La ventana usa tarjetas claras, tipografía del sistema, azul para la acción
+     principal y estados escritos. Configuración, progreso y resultados quedan
+     visibles en la ventana inicial; las rutas tienen desplazamiento vertical.
+  2. Tk sondea las ejecuciones con `after()` y limita la actualización visual a
+     100 ms. El Gantt y los archivos se generan después del tiempo medido.
+  3. La pestaña Gantt muestra una vista compacta; el botón «Ampliar gráfico»
+     abre una ventana con la barra de zoom de matplotlib.
+  4. El CSV registra cada ejecución terminada y cuenta repeticiones completas
+     por configuración. Un encabezado incompatible produce un aviso y no se
+     sobrescribe. La comparación exige la misma configuración y acumuladores
+     exactos para declarar igualdad.
+  5. La GUI valida el JSON y los parámetros, bloquea ejecuciones simultáneas,
+     permite cancelación y cierra los procesos antes de destruir la ventana.
+- **Pruebas:** `.\.venv\Scripts\python.exe -m pytest -v` → **223 pasan** en
+  Windows con Python 3.14.11, Tk 9.0 y pytest 9.2.0. Se comprobó visualmente
+  la ventana y se ejecutaron 10 000 jornadas secuenciales y multiproceso desde
+  sus botones: ambos modos mostraron los mismos indicadores y el Gantt se
+  generó al terminar.
+- **Pendiente:** Fase 5: análisis de las 18 ejecuciones y validación documentada.
+
+#### Ajuste visual de la fase 4 · 2026-12-17
+
+- La pantalla principal se reorganizó según la referencia compartida: barra
+  superior, navegación lateral, seis parámetros en dos filas, controles,
+  progreso, cuatro indicadores y barras de puntualidad por ruta. El resumen
+  tiene desplazamiento vertical para pantallas de menor altura.
+- La maqueta se reprodujo con tarjetas y botones redondeados, iconos de línea
+  dibujados por la aplicación, menú lateral oscuro y métricas en dos columnas.
+  Los títulos e iconos abren explicaciones breves; el icono de ajustes muestra
+  una guía rápida. Los valores `10 000`, `10 %` y `20 min` se normalizan antes
+  de validar, sin alterar la simulación, los cálculos ni las exportaciones.
+- Procesos, Gantt, Comparación y Registro usan la misma paleta y encabezados
+  con iconos; las tablas anchas tienen desplazamiento horizontal.
+- La suite completa pasa con **223 pruebas** en Python 3.14.11. La nueva prueba
+  comprueba navegación y apertura de la ayuda por clic.
+- **Validación final por terminal:** `python -m pytest -v` → 223/223 pruebas;
+  las 19 pruebas dirigidas de equivalencia, interfaz, CSV, cancelación y fallos
+  también pasan. Con 10 000 jornadas, secuencial y multiproceso (1 y 2
+  trabajadores, lotes de 100 y 7) tienen acumuladores exactamente iguales.
+  No quedan `NotImplementedError`, `TODO` ni `FIXME` en las fases 2 a 4.
+
+- Se corrigió la superposición de secciones. El menú retira la vista anterior
+  y muestra solo la seleccionada. El resumen conserva su ancho al maximizar
+  y el desplazamiento aparece cuando el contenido supera el alto disponible.
+- Los botones y campos de Tk usan bordes suavizados. El arranque configura el
+  DPI en Windows y las barras y los iconos se dibujan al tamaño de pantalla.
+  Las pruebas comprueban el contorno de los botones, la ejecución desde los
+  controles y que el resumen se retire al navegar a otra sección.
+
+#### Fluidez de la interfaz
+
+- La sección «Resumen» se llama «Ejecución». Al repetir una simulación conserva
+  los indicadores previos con la etiqueta «Ejecución anterior» hasta mostrar los
+  nuevos. El final de una ejecución ya no cambia la pestaña seleccionada.
+- El monitor conserva y actualiza sus filas; solo se refresca cuando está a la
+  vista. La vista previa del Gantt se construye al abrir su pestaña, mientras
+  que el PNG y el CSV se siguen guardando al finalizar.
+- Se evitan redibujos de tarjetas, barras y textos que no cambiaron. Los
+  resultados se pintan antes de exportar los archivos.
+- Verificación por terminal: 225 pruebas aprobadas con
+  `.\.venv\Scripts\python.exe -m pytest -q`.
+
+#### Corrección de carga y tamaño
+
+- Se encontró que Tk podía dejar «Ejecución» en la cuadrícula sin mapearla al
+  volver desde otra pestaña. La vista recibe las dimensiones del área antes de
+  mostrarse y una prueba comprueba `winfo_ismapped()` para cada sección.
+- El contenido ya no está limitado a 556 píxeles lógicos: crece con la ventana
+  hasta 1040. A menor ancho, el formulario usa dos o una columna y las
+  métricas pasan a una columna; la altura adicional se desplaza.
+- Se quitaron dos `update_idletasks()` forzados en el ciclo de ejecución y se
+  dejó de importar matplotlib al abrir la interfaz. La versión del paquete se
+  consulta sin cargarlo.
+- Verificación por terminal: **227 pruebas aprobadas**. Se midieron fuera de
+  pantalla ventanas de 600×600, 715×820 y 1200×900: las tarjetas y botones
+  quedaron visibles y el contenido cambió de columnas según el espacio.

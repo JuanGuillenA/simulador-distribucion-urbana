@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 from typing import Sequence
 
 from distribucion.configuracion import CasoDistribucion, ParametrosEjecucion
@@ -99,4 +100,14 @@ def ejecutar_sin_gui(ejecucion: Ejecucion, timeout: float = 60.0) -> EstadoEjecu
     Returns:
         El estado final.
     """
-    raise NotImplementedError("Fase 2")
+    limite = time.perf_counter() + timeout
+    if ejecucion.estado is EstadoEjecucion.PREPARADA:
+        ejecucion.iniciar()
+    while not ejecucion.terminada:
+        if time.perf_counter() >= limite:
+            ejecucion.cerrar()
+            raise TimeoutError(f"la ejecución excedió {timeout} segundos")
+        if not ejecucion.sondear():
+            break
+        time.sleep(ejecucion.intervalo_sondeo_ms / 1000)
+    return ejecucion.estado

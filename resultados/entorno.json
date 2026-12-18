@@ -1,0 +1,13 @@
+{
+  "sistema_operativo": "Windows",
+  "version_so": "10.0.26300",
+  "arquitectura": "AMD64",
+  "modelo_cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "nucleos_fisicos": 8,
+  "nucleos_logicos": 16,
+  "ram_gb": 15.4,
+  "python": "3.14.11",
+  "tk": "9.0",
+  "matplotlib": "3.11.2",
+  "metodo_inicio": "spawn"
+}

@@ -18,8 +18,10 @@ import math
 import pytest
 
 from distribucion.configuracion import CasoDistribucion, ParametrosEjecucion
+from distribucion.ejecucion import EstadoEjecucion
 from distribucion.resultados import AcumuladorResultados, AcumuladorVehiculo, Indicadores
-from tests.utilidades import simular_dias
+from distribucion.secuencial import EjecucionSecuencial
+from tests.utilidades import ejecutar_sin_gui, simular_dias
 
 
 def _esperado(
@@ -60,3 +62,15 @@ def test_indicadores_de_referencia_10000(caso: CasoDistribucion) -> None:
     assert indicadores.cumple_meta is False  # 85 % < 95 %
     v1, v2 = indicadores.por_vehiculo
     assert (v1.vehiculo_id, v1.tardias, v2.vehiculo_id, v2.tardias) == ("V1", 478, "V2", 1106)
+
+
+@pytest.mark.parametrize("dias", list(REFERENCIA))
+def test_ejecucion_secuencial_coincide_con_referencia(
+    caso: CasoDistribucion, parametros: ParametrosEjecucion, dias: int
+) -> None:
+    ejecucion = EjecucionSecuencial(caso, dataclasses.replace(parametros, dias=dias))
+    assert ejecutar_sin_gui(ejecucion) is EstadoEjecucion.COMPLETADA
+    resumen = ejecucion.resumen()
+    assert resumen.acumulador == REFERENCIA[dias]
+    assert resumen.dias_completados == dias
+    assert resumen.indicadores.cumple_meta is False
