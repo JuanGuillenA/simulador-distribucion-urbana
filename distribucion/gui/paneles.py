@@ -10,10 +10,13 @@ from typing import Callable
 from distribucion.configuracion import CasoDistribucion, ParametrosEjecucion
 from distribucion.constantes import TEXTO_SIN_DATOS
 from distribucion.ejecucion import EstadoEjecucion, ResumenEjecucion
-from distribucion.experimentos import FilaComparacion
+from distribucion.experimentos import FilaComparacion, texto_trabajadores
 from distribucion.gui.ayuda import activar_ayuda
 from distribucion.gui.componentes import BarraRedondeada, BotonRedondeado, Icono, TarjetaRedondeada
-from distribucion.gui.estilo import AZUL, BLANCO, FUENTE_SISTEMA, SECUNDARIO, TEXTO, px
+from distribucion.gui.estilo import (
+    AZUL, BLANCO, FUENTE_SISTEMA, NARANJA, NARANJA_PISTA, NARANJA_SUAVE, SECUNDARIO, TEXTO, px,
+)
+from distribucion.resultados import IndicadoresVehiculo
 
 
 def formatear_porcentaje(valor: float | None) -> str:
@@ -295,7 +298,7 @@ class PanelProgreso(ttk.Frame):
         completos, totales = _numero(dias_completados, 0), _numero(dias_totales, 0)
         detalle_modo = modo.capitalize()
         if trabajadores != "no aplica":
-            detalle_modo += f" · {trabajadores} trabajadores"
+            detalle_modo += f" · {texto_trabajadores(int(trabajadores))}"
         detalle = f"{completos} / {totales} jornadas · {detalle_modo}"
         for variable, valor in (
             (self._titulo, titulo), (self._detalle, detalle),
@@ -314,8 +317,37 @@ class PanelProgreso(ttk.Frame):
         self._porcentaje.set("0 %")
 
 
+class TarjetaTardias(TarjetaRedondeada):
+    """Entregas tardías de una ruta y su parte del total de tardías."""
+
+    def __init__(
+        self, maestro: tk.Misc, nombre: str, tardias: int, total: int, hay_datos: bool
+    ) -> None:
+        super().__init__(
+            maestro, fondo=BLANCO, color=NARANJA_SUAVE, radio=10, margen=9, estilo="Late.TFrame",
+        )
+        parte = 100 * tardias / total if total else 0.0
+        if not hay_datos:
+            pie = TEXTO_SIN_DATOS
+        elif total == 0:
+            pie = "Todas llegaron a tiempo"
+        else:
+            pie = f"{formatear_porcentaje(parte)} del total"
+        ttk.Label(self.interior, text=f"Ruta {nombre}", style="LateName.TLabel").pack(anchor="w")
+        ttk.Label(
+            self.interior, text=_numero(tardias, 0) if hay_datos else "—",
+            style="LateValue.TLabel",
+        ).pack(anchor="w", pady=(1, 4))
+        barra = BarraRedondeada(self.interior, NARANJA, NARANJA_PISTA, NARANJA_SUAVE)
+        barra.establecer(parte)
+        barra.pack(fill="x")
+        ttk.Label(self.interior, text=pie, style="LateHint.TLabel").pack(
+            anchor="w", pady=(4, 0)
+        )
+
+
 class PanelResultados(ttk.Frame):
-    """Cuatro indicadores, meta y barras de puntualidad por ruta."""
+    """Cuatro indicadores, meta, puntualidad y entregas tardías por ruta."""
 
     METRICAS = (
         ("entregas", "entregas", "#10B981", "Entregas puntuales",
@@ -373,7 +405,8 @@ class PanelResultados(ttk.Frame):
         activar_ayuda(
             titulo_rutas, "Rendimiento por ruta",
             "Cada barra muestra el porcentaje de entregas puntuales de un vehículo. "
-            "Haz clic en una ruta para ver sus entregas tardías y su retraso promedio.",
+            "Las tarjetas comparan cuántas entregas tardías tuvo cada ruta. "
+            "Haz clic en una ruta para ver también su retraso promedio.",
         )
         self._rutas = ttk.Frame(cuerpo_rutas, style="Card.TFrame")
         self._rutas.grid(row=1, column=0, sticky="ew", pady=(6, 0))
@@ -384,20 +417,25 @@ class PanelResultados(ttk.Frame):
         self._metadatos = tk.StringVar(self, value="")
         # Tamaño fijo (tk.Label admite alto en líneas): este texto cambia justo al
         # empezar otra ejecución, y recolocar la pantalla retrasaba el cálculo.
-        tk.Label(
+        metadatos = tk.Label(
             cuerpo_rutas, textvariable=self._metadatos, bg=BLANCO, fg=SECUNDARIO,
-            font=(FUENTE_SISTEMA, 9), wraplength=px(self, 435), width=1, height=3,
-            anchor="nw", justify="left",
-        ).grid(row=3, column=0, sticky="ew", pady=(5, 0))
-        self._mostrar_rutas([])
+            font=(FUENTE_SISTEMA, 9), width=1, height=3, anchor="nw", justify="left",
+        )
+        metadatos.grid(row=3, column=0, sticky="ew", pady=(5, 0))
+        metadatos.bind(
+            "<Configure>", lambda evento: metadatos.configure(wraplength=evento.width)
+        )
+        self._mostrar_rutas(())
 
     def ajustar_columnas(self, ancho: int) -> None:
         columnas = 1 if ancho < px(self, 390) else 2
         if columnas == self._columnas_actuales:
             return
         self._columnas_actuales = columnas
-        self.columnconfigure(0, weight=1)
-        self.columnconfigure(1, weight=1 if columnas == 2 else 0)
+        # Con «uniform», la segunda columna vacía reservaba tanto ancho como la primera.
+        self.columnconfigure(
+            1, weight=columnas - 1, uniform="metricas" if columnas == 2 else ""
+        )
         for indice, tarjeta in enumerate(self._tarjetas_metricas):
             tarjeta.grid_configure(
                 row=indice // columnas, column=indice % columnas,
@@ -409,7 +447,7 @@ class PanelResultados(ttk.Frame):
             columnspan=columnas,
         )
 
-    def _mostrar_rutas(self, rutas: list[tuple[str, float | None, int, float | None]]) -> None:
+    def _mostrar_rutas(self, rutas: tuple[IndicadoresVehiculo, ...]) -> None:
         for widget in self._rutas.winfo_children():
             widget.destroy()
         if not rutas:
@@ -417,7 +455,9 @@ class PanelResultados(ttk.Frame):
                 self._rutas, text="Todavía no hay rutas simuladas.", style="Hint.TLabel"
             ).pack(anchor="w")
             return
-        for nombre, puntualidad, tardias, retraso in rutas:
+        ttk.Label(self._rutas, text="Entregas puntuales", style="Hint.TLabel").pack(anchor="w")
+        for ruta in rutas:
+            nombre, puntualidad = ruta.vehiculo_id, ruta.pct_puntual
             fila = ttk.Frame(self._rutas, style="Card.TFrame")
             fila.pack(fill="x", pady=2)
             fila.columnconfigure(1, weight=1)
@@ -435,9 +475,26 @@ class PanelResultados(ttk.Frame):
                 activar_ayuda(
                     widget, f"Ruta {nombre}",
                     f"Entregas puntuales: {formatear_porcentaje(puntualidad)}. "
-                    f"Entregas tardías: {tardias}. "
-                    f"Retraso promedio por entrega: {_numero(retraso, 2, ' min')}.",
+                    f"Entregas tardías: {_numero(ruta.tardias, 0)}. "
+                    f"Retraso promedio por entrega: "
+                    f"{_numero(ruta.retraso_promedio_min, 2, ' min')}.",
                 )
+        ttk.Label(self._rutas, text="Entregas tardías", style="Hint.TLabel").pack(
+            anchor="w", pady=(px(self, 7), px(self, 3))
+        )
+        tardias = ttk.Frame(self._rutas, style="Card.TFrame")
+        tardias.pack(fill="x")
+        total = sum(ruta.tardias for ruta in rutas)
+        separacion = px(self, 4)
+        for columna, ruta in enumerate(rutas):
+            tardias.columnconfigure(columna, weight=1, uniform="tardias")
+            TarjetaTardias(
+                tardias, ruta.vehiculo_id, ruta.tardias, total, ruta.pct_puntual is not None
+            ).grid(
+                row=0, column=columna, sticky="nsew",
+                padx=(separacion if columna else 0,
+                      separacion if columna < len(rutas) - 1 else 0),
+            )
 
     def mostrar(self, resumen: ResumenEjecucion, caso: CasoDistribucion) -> None:
         indicadores = resumen.indicadores
@@ -461,15 +518,12 @@ class PanelResultados(ttk.Frame):
                 f"Meta no alcanzada · objetivo {formatear_porcentaje(indicadores.meta_pct)}"
             )
         self._meta.set(veredicto)
-        self._mostrar_rutas([
-            (ruta.vehiculo_id, ruta.pct_puntual, ruta.tardias, ruta.retraso_promedio_min)
-            for ruta in indicadores.por_vehiculo
-        ])
+        self._mostrar_rutas(indicadores.por_vehiculo)
         p = resumen.parametros
-        trabajadores = str(resumen.trabajadores) if resumen.trabajadores else "no aplica"
         self._metadatos.set(
             f"{_numero(resumen.dias_completados, 0)} de {_numero(p.dias, 0)} jornadas · "
-            f"{resumen.modo.value.capitalize()} · {trabajadores} trabajadores · "
+            f"{resumen.modo.value.capitalize()} · "
+            f"{texto_trabajadores(resumen.trabajadores)} · "
             f"lote {p.tamano_lote} · semilla {p.semilla} · "
             f"{_numero(resumen.segundos, 3, ' s')} · {caso.numero_vehiculos} vehículos"
         )
@@ -479,7 +533,7 @@ class PanelResultados(ttk.Frame):
             valor.set("—")
         self._meta.set("Ejecuta una simulación para ver resultados")
         self._metadatos.set("")
-        self._mostrar_rutas([])
+        self._mostrar_rutas(())
 
     def marcar_anterior(self) -> None:
         """Identifica los indicadores visibles mientras comienza otra ejecución."""

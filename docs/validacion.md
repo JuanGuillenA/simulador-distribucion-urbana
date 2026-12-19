@@ -12,7 +12,7 @@ Los mensajes y valores citados son los que mostró la aplicación en el equipo d
 python -m pytest -v
 ```
 
-Resultado en el equipo de medición: **248 pruebas pasan**, ninguna se salta. En Windows se
+Resultado en el equipo de medición: **253 pruebas pasan**, ninguna se salta. En Windows se
 salta una, la de ⌘Q, que solo existe en macOS.
 
 | Validación de la guía | Qué se comprueba | Archivo |
@@ -56,6 +56,9 @@ comparan con una tolerancia absoluta de 10⁻⁹.
 | 8 500 jornadas puntuales, 11 939 incidentes y 1 223 760 USD | | |
 
 ## 2. Procedimientos en la ventana
+
+Las pruebas automatizadas ya cubren las cuatro validaciones de la guía. Estos procedimientos
+agregan evidencia visual. Si falta tiempo, dé prioridad a V1, V2 y V4.
 
 Hágalos **después** de las 18 mediciones. Las filas que agregan a `experimentos.csv` no entran
 en el análisis, porque quedan canceladas, fallidas o con otra configuración. No complete aquí

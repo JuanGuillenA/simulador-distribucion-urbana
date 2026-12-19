@@ -256,6 +256,13 @@ class RegistroExperimentos:
             return list(lector)
 
 
+def texto_trabajadores(cantidad: int) -> str:
+    """«1 trabajador», «2 trabajadores» o, en secuencial (0), «sin trabajadores»."""
+    if cantidad == 0:
+        return "sin trabajadores"
+    return f"{cantidad} trabajador" + ("" if cantidad == 1 else "es")
+
+
 @dataclass(frozen=True)
 class FilaComparacion:
     """Una fila de la pestaña Comparación.
@@ -324,7 +331,7 @@ class ComparacionModos:
             )
             filas.append(FilaComparacion(
                 etiqueta=(
-                    f"Multiproceso · {resumen.trabajadores} trabajador(es)"
+                    f"Multiproceso · {texto_trabajadores(resumen.trabajadores)}"
                     if es_paralelo else "Secuencial"
                 ),
                 modo=resumen.modo,

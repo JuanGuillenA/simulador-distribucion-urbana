@@ -132,6 +132,7 @@ class TarjetaRedondeada(tk.Frame):
     def __init__(
         self, maestro: tk.Misc, fondo: str = FONDO,
         color: str = BLANCO, radio: int = 12, margen: int = 8, expandir: bool = False,
+        estilo: str = "Card.TFrame",
     ) -> None:
         super().__init__(maestro, bg=fondo, highlightthickness=0, borderwidth=0)
         self._color = color
@@ -147,7 +148,7 @@ class TarjetaRedondeada(tk.Frame):
 
         # El contenido determina la altura desde el primer cálculo de geometría.
         # El lienzo solo pinta el fondo y no interviene en ese cálculo.
-        self.interior = ttk.Frame(self, style="Card.TFrame")
+        self.interior = ttk.Frame(self, style=estilo)
         self.interior.pack(fill="both", expand=True, padx=relleno, pady=relleno)
         if expandir:
             self.pack_propagate(False)
@@ -196,12 +197,16 @@ class BotonRedondeado(ttk.Button):
 class BarraRedondeada(tk.Canvas):
     """Barra delgada con extremos suaves y sin biseles del tema de Tk."""
 
-    def __init__(self, maestro: tk.Misc, color: str = AZUL) -> None:
+    def __init__(
+        self, maestro: tk.Misc, color: str = AZUL, pista: str = "#DFE6EF",
+        fondo: str = BLANCO,
+    ) -> None:
         super().__init__(
-            maestro, width=1, height=px(maestro, 7), bg=BLANCO,
+            maestro, width=1, height=px(maestro, 7), bg=fondo,
             highlightthickness=0, borderwidth=0,
         )
         self._color = color
+        self._color_pista = pista
         self._valor = 0.0
         self._tamano_avance: tuple[int, int] | None = None
         self._pista = self.create_image(0, 0, anchor="nw")
@@ -217,7 +222,7 @@ class BarraRedondeada(tk.Canvas):
 
     def _redimensionar(self, evento: tk.Event) -> None:
         self._foto_pista = ImageTk.PhotoImage(
-            superficie(evento.width, evento.height, evento.height // 2, "#DFE6EF"),
+            superficie(evento.width, evento.height, evento.height // 2, self._color_pista),
             master=self,
         )
         self.itemconfigure(self._pista, image=self._foto_pista)

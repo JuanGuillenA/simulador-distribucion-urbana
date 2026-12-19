@@ -17,6 +17,8 @@ from distribucion.gui.app import AplicacionDistribucion
 from distribucion.gui.componentes import TarjetaRedondeada
 from distribucion.gui.dibujo import superficie
 from distribucion.gui.estilo import px
+from distribucion.gui.paneles import TarjetaTardias
+from distribucion.resultados import IndicadoresVehiculo
 
 
 def _esperar_ventana(app: AplicacionDistribucion, timeout: float = 20) -> None:
@@ -197,7 +199,8 @@ def test_cada_pantalla_se_muestra_al_volver_a_ejecucion() -> None:
             app.geometry(f"{ancho}x{alto}+20000+20000")
             app.update()
             assert app.vista_resumen.winfo_ismapped()
-            assert app.vista_resumen.contenido.winfo_width() <= app.vista_resumen._lienzo.winfo_width()
+            lienzo = app.vista_resumen._lienzo
+            assert app.vista_resumen.contenido.winfo_width() <= lienzo.winfo_width()
             assert app.panel_controles._secuencial.winfo_ismapped()
             assert app.panel_controles._paralelo.winfo_ismapped()
     finally:
@@ -334,5 +337,64 @@ def test_los_textos_que_cambian_al_ejecutar_no_recolocan_la_pantalla() -> None:
                     app.barra_lateral.winfo_reqwidth(),
                 ))
         assert len(tamanos) == 1
+    finally:
+        app._al_cerrar_ventana()
+
+
+def _textos(widget: tk.Misc) -> list[str]:
+    propios = [str(widget.cget("text"))] if isinstance(widget, ttk.Label) else []
+    return propios + [texto for hijo in widget.winfo_children() for texto in _textos(hijo)]
+
+
+def _tarjetas_tardias(app: AplicacionDistribucion) -> list[TarjetaTardias]:
+    return [
+        tarjeta for grupo in app.panel_resultados._rutas.winfo_children()
+        for tarjeta in grupo.winfo_children() if isinstance(tarjeta, TarjetaTardias)
+    ]
+
+
+@pytest.mark.parametrize(("tardias", "puntual", "esperado"), [
+    ((478, 1106), 99.0, (("478", "30,18 % del total"), ("1 106", "69,82 % del total"))),
+    ((0, 0), 100.0, (("0", "Todas llegaron a tiempo"), ("0", "Todas llegaron a tiempo"))),
+    ((0, 0), None, (("—", "sin datos"), ("—", "sin datos"))),
+])
+def test_las_tardias_de_cada_ruta_estan_a_la_vista(
+    tardias: tuple[int, int], puntual: float | None, esperado: tuple[tuple[str, str], ...]
+) -> None:
+    """La guía pide mostrar el número de entregas tardías de V1 y V2."""
+    app = AplicacionDistribucion()
+    app.withdraw()
+    try:
+        app.panel_resultados._mostrar_rutas(tuple(
+            IndicadoresVehiculo(nombre, puntual, cantidad, None)
+            for nombre, cantidad in zip(("V1", "V2"), tardias)
+        ))
+        tarjetas = _tarjetas_tardias(app)
+        assert len(tarjetas) == 2
+        for nombre, tarjeta, (cantidad, pie) in zip(("V1", "V2"), tarjetas, esperado):
+            assert _textos(tarjeta) == [f"Ruta {nombre}", cantidad, pie]
+    finally:
+        app._al_cerrar_ventana()
+
+
+def test_los_resultados_caben_en_la_ventana_angosta() -> None:
+    """Con una sola columna, las tarjetas usan todo el ancho (antes se aplastaban)."""
+    app = AplicacionDistribucion()
+    try:
+        app.panel_resultados._mostrar_rutas((
+            IndicadoresVehiculo("V1", 99.2, 4915, 0.08),
+            IndicadoresVehiculo("V2", 98.16, 11041, 0.2),
+        ))
+        for ancho, columnas in ((714, 2), (580, 1), (714, 2)):
+            app.geometry(f"{px(app, ancho)}x{px(app, 820)}+20000+20000")
+            app.update()
+            panel = app.panel_resultados
+            assert panel._columnas_actuales == columnas
+            assert panel._tarjeta_rutas.winfo_width() == panel.winfo_width()
+            for metrica in panel._tarjetas_metricas:
+                assert metrica.winfo_width() >= panel.winfo_width() // columnas - px(app, 4)
+            for tarjeta in _tarjetas_tardias(app):
+                assert tarjeta.winfo_ismapped()
+                assert tarjeta.winfo_width() >= tarjeta.interior.winfo_reqwidth()
     finally:
         app._al_cerrar_ventana()

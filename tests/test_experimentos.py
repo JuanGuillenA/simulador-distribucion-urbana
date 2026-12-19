@@ -10,7 +10,9 @@ import pytest
 
 from distribucion.configuracion import CasoDistribucion, ParametrosEjecucion
 from distribucion.ejecucion import EstadoEjecucion, ModoEjecucion
-from distribucion.experimentos import ComparacionModos, InfoEntorno, RegistroExperimentos
+from distribucion.experimentos import (
+    ComparacionModos, InfoEntorno, RegistroExperimentos, texto_trabajadores,
+)
 from distribucion.resultados import Indicadores
 from distribucion.secuencial import EjecucionSecuencial
 from tests.utilidades import ejecutar_sin_gui
@@ -78,3 +80,9 @@ def test_comparacion_calcula_aceleramiento_y_eficiencia(
     assert filas[1].acumulador_identico is True
     comparacion.registrar(replace(paralelo, estado=EstadoEjecucion.FALLIDA))
     assert comparacion.filas() == filas
+
+
+def test_texto_de_trabajadores_en_singular_plural_y_secuencial() -> None:
+    assert [texto_trabajadores(p) for p in (0, 1, 2)] == [
+        "sin trabajadores", "1 trabajador", "2 trabajadores",
+    ]

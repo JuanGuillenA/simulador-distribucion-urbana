@@ -18,6 +18,9 @@ SECUNDARIO = "#515D6B"
 AZUL = "#245DE8"
 BORDE = "#C8D4E5"
 NAVY = "#111C2F"
+NARANJA = "#F47230"  # entregas tardías
+NARANJA_SUAVE = "#FFF5EE"
+NARANJA_PISTA = "#FADCCB"
 FUENTE_SISTEMA = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
 
 
@@ -55,7 +58,7 @@ def _estilos_redondeados(raiz: tk.Tk, estilo: ttk.Style) -> None:
     ])
     estilo.configure(
         "Field.TEntry", padding=(px(raiz, 9), px(raiz, 8)),
-        foreground=TEXTO, insertcolor=TEXTO,
+        background=BLANCO, foreground=TEXTO, insertcolor=TEXTO,
     )
     estilo.map("Field.TEntry", foreground=[("disabled", SECUNDARIO)])
     for variante, relleno, texto, borde, activo in (
@@ -77,9 +80,11 @@ def _estilos_redondeados(raiz: tk.Tk, estilo: ttk.Style) -> None:
                 ("Button.label", {"sticky": "nsew"}),
             ]}),
         ]})])
-        estilo.configure(nombre, foreground=texto, anchor="center",
+        estilo.configure(nombre, background=BLANCO, foreground=texto, anchor="center",
                          font=(FUENTE_SISTEMA, 9, "bold" if variante == "primario" else "normal"))
-        estilo.map(nombre, foreground=[("disabled", SECUNDARIO)])
+        # El fondo se ve en las esquinas; el de «clam» es gris y cambia con el estado.
+        estilo.map(nombre, background=[("disabled", BLANCO), ("active", BLANCO)],
+                   foreground=[("disabled", SECUNDARIO)])
     # Tk identifica las imágenes por nombre, por lo que deben vivir con la raíz.
     raiz._imagenes_estilo_urban = fotos
 
@@ -92,7 +97,7 @@ def aplicar_estilo(raiz: tk.Tk) -> None:
     estilo.theme_use("clam")
     for nombre, fondo in (
         ("App", FONDO), ("Card", BLANCO), ("Metric", BLANCO),
-        ("Sidebar", NAVY), ("Topbar", NAVY),
+        ("Sidebar", NAVY), ("Topbar", NAVY), ("Late", NARANJA_SUAVE),
     ):
         estilo.configure(f"{nombre}.TFrame", background=fondo)
     for nombre, fondo, color, tamano, peso in (
@@ -108,6 +113,9 @@ def aplicar_estilo(raiz: tk.Tk) -> None:
         ("MetricLabel", BLANCO, SECUNDARIO, 9, "normal"),
         ("MetricValue", BLANCO, TEXTO, 14, "bold"),
         ("Verdict", BLANCO, TEXTO, 10, "bold"),
+        ("LateName", NARANJA_SUAVE, TEXTO, 10, "bold"),
+        ("LateValue", NARANJA_SUAVE, TEXTO, 18, "bold"),
+        ("LateHint", NARANJA_SUAVE, SECUNDARIO, 9, "normal"),
         ("NavHeading", NAVY, "#8CA3C3", 8, "bold"),
         ("NavStatus", NAVY, "#A8E5C2", 9, "normal"),
     ):

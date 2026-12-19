@@ -31,7 +31,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
   - Windows (PowerShell): `py -3.14 -m venv .venv` y luego `.venv\Scripts\Activate.ps1`. Si PowerShell bloquea el script, ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. En cmd: `.venv\Scripts\activate.bat`.
   - Después: `python -m pip install -r requirements.txt` y `python -m pytest -v`
 - Comprobar Tk: `python -c "import tkinter; print(tkinter.TkVersion)"`.
-- Con una copia recién bajada (tras la Fase 5) deben pasar **248 pruebas** en macOS. En Windows se salta una, la de ⌘Q. Si se saltan otras por falta de Tk, instalar Tk antes de seguir.
+- Con una copia recién bajada (tras la Fase 6) deben pasar **253 pruebas** en macOS. En Windows se salta una, la de ⌘Q. Si se saltan otras por falta de Tk, instalar Tk antes de seguir.
 - Para ver qué falta de una fase: `grep -rn 'NotImplementedError("Fase 2")' distribucion tests` (macOS) o `Select-String -Path distribucion\*.py,distribucion\gui\*.py,tests\*.py -Pattern 'Fase 2"'` (PowerShell).
 
 ## Estado de las fases
@@ -44,7 +44,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 | 3 | `trabajador_main`, `EjecucionMultiproceso` y `MonitorProcesos` + pruebas 3, 4, 6 y 7 | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
 | 4 | GUI completa, CSV de experimentos y entorno | ✅ Hecha | Ariel David Solano Rivera | 2026-12-17 |
 | 5 | `analisis/resumen_experimentos.py`, `docs/validacion.md` y el procedimiento de las 18 ejecuciones | ✅ Hecha (faltan las 18 mediciones) | Juan Alberto Guillén | 2026-12-18 |
-| 6 | README, diagramas y borrador del informe | Pendiente | | |
+| 6 | README, diagramas y borrador del informe | ✅ Hecha (el informe espera las mediciones) | Juan Alberto Guillén | 2026-12-18 |
 
 ## Convenciones del esqueleto (Fase 0)
 
@@ -70,7 +70,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 | `distribucion/experimentos.py` | `InfoEntorno`, `RegistroExperimentos`, `ComparacionModos` | 4 ✅ |
 | `distribucion/gui/*.py` | `AplicacionDistribucion` y paneles, Gantt | 4 ✅ |
 | `analisis/resumen_experimentos.py` | Todo el script | 5 ✅ |
-| `README.md`, `docs/diagrama_clases.md`, `docs/informe_borrador.md` | Documentación | 6 |
+| `README.md`, `docs/diagrama_clases.md`, `docs/informe_borrador.md` | Documentación | 6 ✅ |
 | `docs/validacion.md` | Procedimientos manuales | 5 ✅ |
 
 ## Registro de fases
@@ -112,7 +112,7 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
   - [ ] Juan: no actualizar `python@3.14` con Homebrew mientras se hacen las 18 mediciones, para que todas usen la misma versión.
   - [x] Compañero: instalar Python 3.14.x con Tk, crear su `.venv` e instalar `requirements.txt`.
   - [x] Fase 3: decidir la semántica exacta de `fallo["trabajador"]` y `fallo["lote"]` con reparto dinámico (ver el docstring de `trabajador_main`).
-  - [ ] Decidir si `instrucciones_P04.md` y `Practica_Unidad_4.pdf` se suben al repositorio. No están en `.gitignore`.
+  - [x] Decidir si `instrucciones_P04.md` y `Practica_Unidad_4.pdf` se suben al repositorio. Ya están subidos.
 
 ### Fase 1 · Modelo de simulación y validación del JSON
 
@@ -370,6 +370,41 @@ En el informe y en los documentos, usar estos nombres donde las instrucciones di
 - **Pruebas:** `python -m pytest -v` → **248 pasan** (Python 3.14.11, Tk 9.1). Además se ensayó
   el procedimiento completo en una copia aislada. Esos tiempos no se guardaron ni se usan.
 - **Pendientes:**
-  - [ ] Juan: commit, las 18 mediciones (README) y después `python -m analisis.resumen_experimentos`.
-  - [ ] Juan: procedimientos V1 a V9 de `docs/validacion.md`, con capturas.
-  - [ ] Fase 6: README completo, diagramas y borrador del informe.
+  - [ ] Juan: las 18 mediciones y los procedimientos V1 a V9. Ver los pendientes de la Fase 6.
+  - [x] Fase 6: README completo, diagramas y borrador del informe.
+
+### Entregas tardías por ruta en la ventana
+
+- **Integrante:** Juan Alberto Guillén (Claude Code). **Fecha:** 2026-12-18.
+- **Motivo:** la guía pide mostrar las entregas tardías de V1 y V2, y solo se veían al hacer clic.
+- **Cambios en `distribucion/gui/`:**
+  1. `TarjetaTardias` (nueva): una tarjeta por ruta con la cantidad, una barra y su parte del
+     total de tardías. Cubre los casos sin tardías y «sin datos».
+  2. Textos «1 trabajador», «2 trabajadores» y «sin trabajadores», con la función
+     `texto_trabajadores` de `experimentos.py`.
+  3. Error corregido: con la ventana en su ancho mínimo, las tarjetas de resultados se
+     aplastaban, porque la segunda columna vacía seguía reservando espacio (`uniform`).
+  4. Se quitaron las esquinas grises de botones y campos, y la línea de datos se ajusta al ancho.
+- **Medición:** tres rondas alternadas de la versión anterior y la nueva dieron los mismos
+  tiempos. El cambio no altera lo que se mide.
+
+### Fase 6 · Documentación y borrador del informe
+
+- **Integrante:** Juan Alberto Guillén (Claude Code). **Fecha:** 2026-12-18.
+- **Archivos:** `README.md`, `docs/diagrama_clases.md` y `docs/informe_borrador.md`. Se ajustó
+  `docs/validacion.md`.
+- **Decisiones:**
+  1. El diagrama de clases se dividió en dos (simulación e interfaz) para que se lea bien. Sus
+     clases, atributos y métodos se compararon con el código mediante un guion.
+  2. El informe usa tres marcas: `[[DATO]]`, `[[PEGAR]]` y `[[CONFIRMAR]]`. La última señala las
+     frases sobre rendimiento que dependen de las mediciones.
+  3. Las cifras sin marca son las de 10 000 jornadas con semilla 2026, que comprueba
+     `tests/test_referencia.py`. El reparto de tardías por parada y las horas medias de llegada
+     se calcularon con `simular(id_dia, detallado=True)` para los mismos días.
+- **Pruebas:** `python -m pytest -v` → **253 pasan** (Python 3.14.11, Tk 9.1).
+- **Pendientes:**
+  - [ ] Juan: commit y después las 18 mediciones, según el `README.md`.
+  - [ ] Juan: capturas de la GUI y procedimientos de `docs/validacion.md`.
+  - [ ] Completar las marcas del informe, anotar el commit evaluado y exportar el PDF.
+  - [ ] Los dos: revisar la contribución de cada integrante y la mención de los asistentes.
+  - [ ] Comprobar en GitHub que los diagramas se dibujan bien.
