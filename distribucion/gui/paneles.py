@@ -309,13 +309,6 @@ class PanelProgreso(ttk.Frame):
                 variable.set(valor)
         self._barra.establecer(porcentaje)
 
-    def reiniciar(self) -> None:
-        self._barra.establecer(0)
-        self._titulo.set("Sistema listo")
-        self._detalle.set("Elige un modo para comenzar")
-        self._tiempo.set("0,00 s")
-        self._porcentaje.set("0 %")
-
 
 class TarjetaTardias(TarjetaRedondeada):
     """Entregas tardías de una ruta y su parte del total de tardías."""

@@ -1,6 +1,6 @@
 """Prueba 4 · Lotes (guía, sección 7, validación 3).
 
-Fase 1: partición pura con ``generar_lotes``. La Fase 3 agrega aquí la
+Comprueba la partición pura con ``generar_lotes`` y la
 ejecución multiproceso 23/10 con 2 trabajadores (23 jornadas, 276 entregas,
 ``suma_ids`` 253 y cada lote una sola vez).
 """

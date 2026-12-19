@@ -77,7 +77,7 @@ class ResumenEjecucion:
         parametros: parámetros usados.
         estado: estado terminal.
         dias_completados: jornadas completas consolidadas.
-        segundos: tiempo medido con ``perf_counter`` (ver instrucciones, sección 9).
+        segundos: tiempo medido con ``perf_counter`` (ver guía, sección 8).
         acumulador: enteros consolidados.
         indicadores: calculados a partir de ``acumulador``.
         errores: mensajes de error comprensibles. Los tracebacks van al Registro.

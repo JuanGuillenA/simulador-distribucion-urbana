@@ -1,4 +1,4 @@
-"""Ventana principal de la aplicación (instrucciones, sección 6).
+"""Ventana principal de la aplicación (guía, sección 6).
 
 Solo el proceso principal toca widgets y nada de la GUI viaja a los procesos.
 La ventana sondea la ``Ejecucion`` activa con ``after()`` y refresca los widgets
@@ -19,7 +19,7 @@ from distribucion.constantes import (
     DIR_GANTT, DIR_LOTES, INTERVALO_REFRESCO_UI_MS, PAUSA_ENTRE_PASOS_MS,
     RUTA_CASO_POR_DEFECTO, RUTA_ENTORNO_JSON, RUTA_EXPERIMENTOS_CSV, VARIABLE_ENTORNO_FALLO,
 )
-from distribucion.ejecucion import Ejecucion, EstadoEjecucion, ModoEjecucion
+from distribucion.ejecucion import Ejecucion, ModoEjecucion
 from distribucion.experimentos import ComparacionModos, InfoEntorno, RegistroExperimentos
 from distribucion.gui.ayuda import mostrar_ayuda
 from distribucion.gui.componentes import Icono, TarjetaRedondeada

@@ -1,13 +1,13 @@
 """Prueba 2 · Valores de una implementación de referencia independiente.
 
 Los valores esperados se obtuvieron con una implementación de referencia en
-Python 3.13 y se comprobaron también en 3.14.4 y 3.14.11 (ver docs/avance.md).
+Python 3.13 y se comprobaron también en 3.14.4 y 3.14.11.
 Si esta prueba falla, revisar primero el **orden de los sorteos**
 (randint → random → randint por parada) y la versión de Python: entre versiones
 solo se garantiza la secuencia de ``random()``, no la de ``randint``.
 
-Aquí se usa el modelo directamente (sin lotes ni procesos). La Fase 2 repite
-la comprobación con ``EjecucionSecuencial`` y la Fase 3 con multiproceso.
+Se comprueba el modelo directamente y también con ``EjecucionSecuencial``. La
+igualdad con multiproceso está en ``test_equivalencia.py``.
 """
 
 from __future__ import annotations

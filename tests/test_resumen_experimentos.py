@@ -1,4 +1,4 @@
-"""Análisis de la Fase 5 con un CSV inventado: aquí los tiempos no son mediciones."""
+"""Análisis de experimentos con un CSV inventado: aquí los tiempos no son mediciones."""
 
 from __future__ import annotations
 

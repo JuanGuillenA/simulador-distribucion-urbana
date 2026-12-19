@@ -1,6 +1,6 @@
 """Simulación de una jornada de reparto: la lógica que comparten ambos modos.
 
-Reglas (guía, sección 2; instrucciones, sección 3). Ningún valor del caso va
+Reglas (guía, sección 2). Ningún valor del caso va
 fijo en el código:
 
 1. El día ``id_dia`` usa ``rng = random.Random(semilla + id_dia)``. La semilla

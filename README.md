@@ -178,8 +178,7 @@ distribucion/
 analisis/                   Tabla y gráficas de las 18 ejecuciones
 tests/                      Pruebas automatizadas
 resultados/                 Mediciones, gráficas, Gantt y capturas
-docs/                       Diagramas, validación, informe y bitácora
-sdd/                        Especificaciones de las fases 2 a 4
+docs/                       Informe, diagramas y validación
 ```
 
 ## Decisiones de diseño

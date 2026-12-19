@@ -1,4 +1,4 @@
-"""CSV, entorno y comparación: datos de la Fase 4 sin depender de widgets."""
+"""CSV, entorno y comparación: datos sin depender de widgets."""
 
 from __future__ import annotations
 

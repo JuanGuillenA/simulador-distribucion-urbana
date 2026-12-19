@@ -71,7 +71,7 @@ def trabajador_main(
     evento_cancelar: Event,
     fallo: dict[str, Any] | None = None,
 ) -> None:
-    """Bucle de un proceso trabajador (instrucciones, sección 5).
+    """Bucle de un proceso trabajador (guía, sección 4).
 
     1. Envía ``listo`` y crea su ``SimuladorJornada.desde_dict(caso_dict, params_dict)``.
     2. Toma tareas con ``cola_tareas.get(timeout=TIMEOUT_TAREA_TRABAJADOR_S)``,

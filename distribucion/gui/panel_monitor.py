@@ -1,4 +1,4 @@
-"""Pestaña «Monitor de procesos»: tabla en vivo de los trabajadores (novedad).
+"""Pestaña «Monitor de procesos»: tabla en vivo de los trabajadores.
 
 Usa un ``ttk.Treeview`` con una fila por trabajador y una fila para el proceso
 principal. Los datos salen de ``MonitorProcesos``; este panel no guarda estado

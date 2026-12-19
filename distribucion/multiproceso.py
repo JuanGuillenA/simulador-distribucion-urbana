@@ -1,6 +1,6 @@
 """Ejecución multiproceso: el coordinador del proceso principal.
 
-Implementa el protocolo de la sección 5 de las instrucciones con
+Implementa el modo multiproceso de la guía (sección 4) con
 ``multiprocessing.get_context("spawn")``: ``Process`` explícitos, una cola de
 tareas, una cola de resultados y un ``Event`` de cancelación, todos del mismo
 contexto. No usa ``Pool``, ``concurrent.futures`` ni hilos como trabajadores.
@@ -280,7 +280,7 @@ class EjecucionMultiproceso(Ejecucion):
             self._cola_tareas.put_nowait(CENTINELA)
         self._centinelas_enviados = True
 
-    # ---- pasos internos del sondeo (instrucciones, sección 5) --------------
+    # ---- pasos internos del sondeo -----------------------------------------
 
     def _despachar(self) -> None:
         """Paso 1. Mantiene el colchón de lotes en ``cola_tareas``.

@@ -1,4 +1,4 @@
-"""Pestaña «Gantt»: línea de tiempo de los trabajadores (novedad).
+"""Pestaña «Gantt»: línea de tiempo de los trabajadores.
 
 ``crear_figura_gantt`` arma la figura solo con matplotlib (``Figure``, sin
 pyplot ni Tk), así que se puede guardar como PNG aunque no haya ventana. El

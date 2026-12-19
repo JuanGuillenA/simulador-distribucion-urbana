@@ -1,4 +1,4 @@
-"""Contratos de ciclo de vida, cancelación y verificación de la Fase 2."""
+"""Contratos de ciclo de vida, cancelación y verificación del modo secuencial."""
 
 from __future__ import annotations
 

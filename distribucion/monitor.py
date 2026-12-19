@@ -1,4 +1,4 @@
-"""Monitor de procesos en vivo y registro temporal de lotes (novedad).
+"""Monitor de procesos en vivo y registro temporal de lotes.
 
 Solo guarda datos; no tiene widgets. Lo alimenta ``EjecucionMultiproceso`` con
 los mensajes ``listo``, ``lote_inicio``, ``lote_fin``, ``error`` y ``salida``.

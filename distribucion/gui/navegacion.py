@@ -216,6 +216,3 @@ class VistaDesplazable(ttk.Frame):
 
     def activar(self, activo: bool) -> None:
         self._activa = activo
-
-    def volver_arriba(self) -> None:
-        self._lienzo.yview_moveto(0)

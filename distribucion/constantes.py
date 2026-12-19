@@ -86,8 +86,6 @@ RUTA_EXPERIMENTOS_CSV: Final[Path] = DIR_RESULTADOS / "experimentos.csv"
 RUTA_ENTORNO_JSON: Final[Path] = DIR_RESULTADOS / "entorno.json"
 DIR_GANTT: Final[Path] = DIR_RESULTADOS / "gantt"
 DIR_LOTES: Final[Path] = DIR_RESULTADOS / "lotes"
-DIR_GRAFICAS: Final[Path] = DIR_RESULTADOS / "graficas"
-DIR_CAPTURAS: Final[Path] = DIR_RESULTADOS / "capturas"
 
 # --------------------------------------------------------------------------
 # Presentación

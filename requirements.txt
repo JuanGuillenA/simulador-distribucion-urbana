@@ -1,5 +1,4 @@
-# Python 3.14.x: ambos integrantes usan la misma versión menor (ver docs/avance.md).
-# No cambiar estas versiones sin avisar al compañero.
+# Python 3.14.x (ver README.md). Versiones fijas para que el entorno sea reproducible.
 matplotlib==3.11.2
 pillow==13.0.0
 psutil==7.2.2

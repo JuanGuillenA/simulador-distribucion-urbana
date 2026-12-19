@@ -1,8 +1,8 @@
-"""Fase 0: el esqueleto respeta la arquitectura acordada (instrucciones, sección 4).
+"""La estructura del código respeta la arquitectura acordada.
 
-Estas pruebas siguen valiendo en las fases siguientes. Protegen:
+Estas pruebas protegen:
 
-- los nombres públicos que comparten los dos integrantes (y sus asistentes);
+- los nombres públicos que comparten los módulos;
 - la firma de ``trabajador_main`` (contrato con ``spawn``);
 - que el código que reimportan los procesos no cargue tkinter ni matplotlib.
 """
